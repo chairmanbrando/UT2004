@@ -19,8 +19,8 @@ Move `Textures/Graybox.utx` into your UT2004 `Textures` folder.
 
 The `.tga` files in `Textures` are the sources. If you want to change or add one, run this from UT2004's `System` folder:
 
-```
+~~~
 ucc pkg import texture Graybox "..\Graybox\Textures"
-```
+~~~
 
 That writes `Graybox.utx` into `System`. Move it to UT2004's `Textures` folder and you're golden. Note: `ucc pkg` only reads `.tga` and `.pcx` files.

@@ -63,14 +63,14 @@ There are but two weapon restrictions: No AVRiL and No Painters. They either don
 
 **Ammo Amount Overrides**: This can only be changed in `UT2004.ini` which is where the game saves game settings. Under `[GunGame.GunGame]` you'll find each weapon tier line looks like this:
 
-```ini
+~~~ini
 Tiers=(WeaponClassName="XWeapons.FlakCannon",Ammo=0,AltAmmo=0)
-```
+~~~
 
 With 0 meaning "grant the usual amount", `Ammo` is the starting amount for that weapon. If that weapon is also the Assault Rifle, `AltAmmo` is the number of starting grenades. Relatedly, dual Assault Rifles is its own class name:
 
-```ini
+~~~ini
 Tiers=(WeaponClassName="GunGame.DualAssaultRifle",Ammo=0,AltAmmo=0)
-```
+~~~
 
 This was done to simplify the tier-editing UI a bit.
