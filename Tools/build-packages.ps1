@@ -4,7 +4,8 @@
 # and runs "ucc make" from System, which compiles every EditPackages entry
 # whose .u is missing. Names are matched against UT2004.ini's EditPackages,
 # ignoring case. "all" means every package with its source in the game folder
-# (a <Package>\Classes folder). Run through build.cmd beside it: this file
+# (a <Package>\Classes folder). If <Package>\System exists, the new .u and
+# .ucl are copied there for release. Run through build.cmd beside it: this file
 # isn't named build.ps1 so that "build" in PowerShell finds build.cmd, which
 # bypasses the script execution policy, rather than this.
 
@@ -77,6 +78,16 @@ foreach ($Pkg in $Packages) {
     if (-not (Test-Path (Join-Path $System "$Pkg.u"))) {
         Write-Host "$Pkg.u wasn't built" -ForegroundColor Red
         $Code = 1
+        continue
+    }
+    # a <Package>\System folder holds the released build: keep it current
+    $Release = Join-Path $Root "$Pkg\System"
+    if (Test-Path $Release) {
+        foreach ($Ext in 'u', 'ucl') {
+            $File = Join-Path $System "$Pkg.$Ext"
+            if (Test-Path $File) { Copy-Item $File $Release -Force }
+        }
+        Write-Host "copied $Pkg.u to $Pkg\System" -ForegroundColor DarkGray
     }
 }
 exit $Code
