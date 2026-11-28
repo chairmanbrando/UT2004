@@ -26,18 +26,18 @@
 class UDamageRewardV2Mutator extends Mutator
     config;
 
-var config float KillBonusTime;		// seconds of UDamage added per kill
-var config bool bCapUDamageTime;	// cap at 30s like a stock pickup; otherwise 999s
-var config float SpawnSoundRadius;	// range of the UDamage respawn sound; 0 keeps the stock sound
+var config float KillBonusTime;     // seconds of UDamage added per kill
+var config bool bCapUDamageTime;    // cap at 30s like a stock pickup; otherwise 999s
+var config float SpawnSoundRadius;  // range of the UDamage respawn sound; 0 keeps the stock sound
 var config string SpawnSound;
 var config float SpawnSoundVolume;
-var config bool bDefensiveUDamage;	// UDamage protects its holder instead of doubling damage dealt
+var config bool bDefensiveUDamage;  // UDamage protects its holder instead of doubling damage dealt
 var config bool bRuckusMode;        // armor chargers, big kegs and wildcard bases spawn UDamage
 var config float RuckusRespawnTime; // seconds between UDamage respawns in Ruckus Mode (stock 90)
 var config bool bUnclippedUDamageSound; // our UDamage sound for pickups and the ending warning
 var config float UDamageSoundVolume;    // those, as everyone else hears them
 var config float HolderSoundVolume;     // those, as the holder hears them
-var byte DefensiveLightHue;		// teal
+var byte DefensiveLightHue;     // teal
 
 var localized string KillBonusDisplayText, CapDisplayText, KillBonusDescText, CapDescText;
 var localized string DefensiveDisplayText, DefensiveDescText;
@@ -130,7 +130,7 @@ function class<UDamageV2Pack> UDamageClass()
 }
 
 // armor chargers and big kegs, by the base's class, so they spawn UDamage
-// whatever pickup another mutator (UT2026's armor, say) gave them
+// whatever pickup another mutator (a custom armor one, say) gave them
 function bool IsRuckusBase(xPickupBase B)
 {
     return ShieldCharger(B) != None || SuperShieldCharger(B) != None || SuperHealthCharger(B) != None;
@@ -157,15 +157,15 @@ static event string GetDescriptionText(string PropName)
 {
     switch (PropName)
     {
-        case "KillBonusTime":		return default.KillBonusDescText;
-        case "bCapUDamageTime":		return default.CapDescText;
-        case "SpawnSoundRadius":	return default.SoundRadiusDescText;
-        case "SpawnSound":		return default.SoundDescText;
-        case "bUnclippedUDamageSound":  return default.UnclippedDescText;
+        case "KillBonusTime":       return default.KillBonusDescText;
+        case "bCapUDamageTime":     return default.CapDescText;
+        case "SpawnSoundRadius":    return default.SoundRadiusDescText;
+        case "SpawnSound":          return default.SoundDescText;
+        case "bUnclippedUDamageSound": return default.UnclippedDescText;
         case "SpawnSoundVolume":    return default.SpawnVolumeDescText;
         case "UDamageSoundVolume":  return default.UDamageVolumeDescText;
         case "HolderSoundVolume":   return default.HolderVolumeDescText;
-        case "bDefensiveUDamage":	return default.DefensiveDescText;
+        case "bDefensiveUDamage":   return default.DefensiveDescText;
         case "bRuckusMode":         return default.RuckusDescText;
         case "RuckusRespawnTime":   return default.RuckusRespawnDescText;
     }

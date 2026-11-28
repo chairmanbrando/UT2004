@@ -6,22 +6,23 @@
 //  stock Arena mutator does. Spawn inventory is left alone. For testing a
 //  weapon without playing through a map's others.
 //
-//  Works with UT2026 in either mutator order:
-//  - Weapon bases get the stock class picked, which UT2026 swaps for its own
-//    version if it comes later in the chain; if it came earlier (it already
-//    swapped the map's weapon), it's handed the base again (CheckReplacement)
-//    to swap the new one.
+//  Works with weapon-swapping mutators (custom weapons, the stock Onslaught
+//  weapons or classic sniper ones) in either mutator order:
+//  - Weapon bases get the class picked, which a swapping mutator later in the
+//    chain swaps for its own version; mutators earlier in the chain (which
+//    already swapped the map's weapon) are handed the base again
+//    (CheckReplacement) to swap the new one.
 //  - Pickups are replaced with ReplaceWith, whose new pickup goes through the
-//    whole chain, UT2026 included. Ours are let through untouched
-//    (ReplaceDepth), as are pickups of the picked weapon or ammo or a
-//    subclass, such as a base's UT2026 weapon or UT2026's shotgun ammo.
+//    whole chain. Ours are let through untouched (ReplaceDepth), as are
+//    pickups of the picked weapon or ammo or a subclass, such as a base's
+//    swapped-in weapon or another mutator's ammo for it.
 //
 //  "mutate idlebots" (offline, the listen server's host, or an admin) toggles
 //  idle bots: they stay alive, animated and aware of you, turning to face you,
 //  but can't move, jump, dodge, fire or start combos, so they make test
 //  targets. Their speeds are zeroed (kept per pawn and put back when toggled
 //  off), their weapons' next shot is held off, and their adrenaline is kept
-//  below a combo. Bots don't need subclassing for it (UT2026Bots has its own).
+//  below a combo. Bots don't need subclassing for it, so custom bots work too.
 //  Knockback still moves them. Bots in vehicles are left alone.
 //==============================================================================
 
@@ -67,8 +68,8 @@ function Mutate(string MutateString, PlayerController Sender)
     Super.Mutate(MutateString, Sender);
 }
 
-// Every frame, so new spawns are caught and nothing (a combo ending, UT2026's
-// adrenaline speed) gets a held bot's speed back
+// Every frame, so new spawns are caught and nothing (a combo ending, another
+// mutator's speed boost) gets a held bot's speed back
 event Tick(float DeltaTime)
 {
     local Controller C;
@@ -225,8 +226,7 @@ function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
     {
         xWeaponBase(Other).WeaponType = WeaponClass;
         for ( M = Level.Game.BaseMutator; M != None && M != self; M = M.NextMutator )
-            if ( M.IsA('UT2026Mutator') )
-                M.CheckReplacement(Other, bSuperRelevant);
+            M.CheckReplacement(Other, bSuperRelevant);
         return true;
     }
 
@@ -298,12 +298,12 @@ defaultproperties
 {
     WeaponClassName="XWeapons.ShockRifle"
     WeaponDisplayText="Test Weapon"
-    WeaponDescText="The weapon every weapon base and weapon pickup in the map holds; every ammo pickup becomes its ammo. Weapon lockers are switched off. With UT2026, its version of the weapon."
+    WeaponDescText="The weapon every weapon base and weapon pickup in the map holds; every ammo pickup becomes its ammo. Weapon lockers are switched off. With a weapon-swapping mutator, its version of the weapon."
     IdleBotsOnText="Idle bots: on. They can't move or fire."
     IdleBotsOffText="Idle bots: off."
     GroupName="Arena"
     FriendlyName="Weapon Test"
-    Description="Every weapon base and pickup in the map holds one weapon, picked in the settings, and every ammo pickup is its ammo. Lockers are off; spawn weapons are unchanged. Works with UT2026."
+    Description="Every weapon base and pickup in the map holds one weapon, picked in the settings, and every ammo pickup is its ammo. Lockers are off; spawn weapons are unchanged. Works with custom weapon mutators."
     bAddToServerPackages=True
     bAlwaysRelevant=True
     RemoteRole=ROLE_SimulatedProxy
