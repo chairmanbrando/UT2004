@@ -27,4 +27,8 @@
 !/WeaponTest/
 
 # ...but not my todo lists.
+# ...Any assets packages that may be produced.
+!/Graybox/
+
+# ...But not my todo lists.
 /*/todo.md
