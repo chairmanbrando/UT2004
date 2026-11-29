@@ -15,6 +15,8 @@
 //  additively, as these are, and black not at all: those are alpha-blended
 //  instead (DarkTint), over what's behind, from the white textures' alpha.
 //  The coil and muzzle flash, with no alpha of their own, are left out then.
+//  Each beam also sets its slot's shock overlay colour (IBShockHit), for
+//  whoever it hit.
 //==============================================================================
 
 class IBTintedBeam extends ShockBeamEffect;
@@ -22,6 +24,7 @@ class IBTintedBeam extends ShockBeamEffect;
 #exec TEXTURE IMPORT NAME=WhiteBeamTex FILE=Textures\WhiteBeam.tga MIPS=On
 
 var color BeamColor;
+var byte Slot;      // its shock overlay's (IBShockHit), from IBUtil.BeamSlot
 
 // a colour's dark, drawn alpha-blended, with no channel up to this
 var float DarkLimit;
@@ -43,7 +46,7 @@ var array<DarkTintEntry> DarkTints;
 replication
 {
     reliable if ( bNetInitial && Role == ROLE_Authority )
-        BeamColor;
+        BeamColor, Slot;
 }
 
 // the white beam tinted C, made once per colour
@@ -210,8 +213,14 @@ simulated function SpawnEffects()
     local ShockBeamCoil Coil;
     local xWeaponAttachment Attachment;
     local IBTintedBeam E;
+    local IBShockHit ShockHit;
 
     ApplyBeamSkin();
+
+    // the shock overlay on whoever it hit, in its colour
+    ShockHit = class'IBShockHit'.static.Get(self);
+    if ( ShockHit != None )
+        ShockHit.SetColor(Slot, BeamColor);
 
     if ( Instigator != None )
     {

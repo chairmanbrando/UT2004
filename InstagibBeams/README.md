@@ -19,6 +19,6 @@ This mutator attempts to fix this visibility disparity by drawing both teams' be
 
 #### Any beam color you want!
 
-With the above in place, I couldn't stop there. Thus, if you'd instead prefer everyone to fire the same beam color, you can set it up as such. The beam and its impact flash, ring, and scorch mark are all white underneath and tinted to the color you set. Oranges and greens and purples are all on the table, oh my!
+With the above in place, I couldn't stop there. Thus, if you'd instead prefer everyone to fire the same beam color, you can set it up as such. The beam, its impact flash, ring, and scorch mark, and the shock shimmer on whoever it kills are all white underneath and tinted to the color you set. Oranges and greens and purples are all on the table, oh my!
 
 While not recommended for gameplay reasons, dark colors work too by leveraging the alpha channel instead of tinting over white if the color you've chosen is sufficiently dark. If you want everyone to shoot black beams, you can do it.

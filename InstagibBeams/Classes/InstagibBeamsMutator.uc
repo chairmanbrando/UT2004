@@ -20,8 +20,10 @@ class InstagibBeamsMutator extends Mutator
 
 var config bool bPierce;        // beams go through players, killing everyone in line
 var config string BeamColor;    // "R,G,B": one beam colour for everyone; blank, by team
+var config bool bTintShockHit;  // the shock shimmer on the killed in the beam's colour (IBShockHit)
 
 var localized string PierceDisplayText, PierceDescText, ColorDisplayText, ColorDescText;
+var localized string ShockHitDisplayText, ShockHitDescText;
 
 // ours in place of a stock instagib rifle, or None
 static function class<Weapon> NewWeaponClass(class<Weapon> Old)
@@ -73,6 +75,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     Super.FillPlayInfo(PlayInfo);
     PlayInfo.AddSetting(default.RulesGroup, "bPierce", default.PierceDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "BeamColor", default.ColorDisplayText, 0, 1, "Text", "11");
+    PlayInfo.AddSetting(default.RulesGroup, "bTintShockHit", default.ShockHitDisplayText, 0, 1, "Check");
 }
 
 static event string GetDescriptionText(string PropName)
@@ -81,6 +84,7 @@ static event string GetDescriptionText(string PropName)
     {
         case "bPierce":     return default.PierceDescText;
         case "BeamColor":   return default.ColorDescText;
+        case "bTintShockHit": return default.ShockHitDescText;
     }
     return Super.GetDescriptionText(PropName);
 }
@@ -92,6 +96,9 @@ defaultproperties
     PierceDescText="Beams go through players like a railgun, killing everyone in line, drawn as one beam. Off: they stop at the first player, as plain instagib's do."
     ColorDisplayText="Beam Colour"
     ColorDescText="One colour for everyone's beams, as R,G,B (0-255 each); e.g. 255,40,255 is neon violet. Blank: red and blue by team, both made about as easy to see."
+    bTintShockHit=True
+    ShockHitDisplayText="Tinted Shock on Kills"
+    ShockHitDescText="The shock shimmer on whoever a beam kills is in the beam's colour. Off: stock's purple."
     GroupName="InstagibBeams"
     FriendlyName="Instagib Beams"
     Description="Instagib rifle beams that pierce players like a railgun, and are easier to see: a blue and a red made about as visible as each other, or one colour of your choosing for everyone. Details: https://github.com/chairmanbrando/UT2004/blob/main/InstagibBeams/README.md"

@@ -53,49 +53,78 @@ static function Actor PierceTrace(Actor Tracer, vector Start, vector End, int Ma
 }
 
 // SuperShockBeamFire.DoTrace, piercing with bPierce (up to MaxHits players),
-// otherwise stopping at the first, as plain instagib's does
-static function FireBeam(SuperShockBeamFire F, vector Start, rotator Dir, int MaxHits)
+// otherwise stopping at the first, as plain instagib's does. A blue player's
+// beam does BlueDamageType, for the blue shock overlay (IBShockHit).
+static function FireBeam(SuperShockBeamFire F, vector Start, rotator Dir, int MaxHits, class<DamageType> BlueDamageType)
 {
     local vector X, HitLocation, HitNormal;
     local Actor Other;
     local array<Pawn> Hits;
     local array<vector> HitLocs;
     local int i;
+    local byte Slot;
+    local class<DamageType> DamageType;
 
     if ( !class'InstagibBeamsMutator'.default.bPierce )
         MaxHits = 0;
+
+    Slot = BeamSlot(F);
+    DamageType = F.DamageType;
+    if ( !class'InstagibBeamsMutator'.default.bTintShockHit )
+    {
+        // stock's damage, so no machine swaps in a tinted shimmer
+        if ( ZoomSuperShockBeamFire(F) != None )
+            DamageType = class'ZoomSuperShockBeamDamage';
+        else
+            DamageType = class'DamTypeSuperShockBeam';
+    }
+    else if ( Slot == 1 && BlueDamageType != None )
+        DamageType = BlueDamageType;
 
     X = vector(Dir);
     Other = PierceTrace(F.Weapon, Start, Start + F.TraceRange * X, MaxHits, Hits, HitLocs, HitLocation, HitNormal);
 
     for ( i = 0; i < Hits.Length; i++ )
         if ( Hits[i] != None && !Hits[i].bDeleteMe )
-            Hits[i].TakeDamage(F.DamageMax, F.Instigator, HitLocs[i], F.Momentum * X, F.DamageType);
+            Hits[i].TakeDamage(F.DamageMax, F.Instigator, HitLocs[i], F.Momentum * X, DamageType);
     if ( Other != None && !Other.bWorldGeometry )
     {
-        Other.TakeDamage(F.DamageMax, F.Instigator, HitLocation, F.Momentum * X, F.DamageType);
+        Other.TakeDamage(F.DamageMax, F.Instigator, HitLocation, F.Momentum * X, DamageType);
         HitNormal = vect(0,0,0);
     }
 
     if ( F.Weapon != None )
-        SpawnBeam(F, Start, Dir, HitLocation, HitNormal);
+        SpawnBeam(F, Start, Dir, HitLocation, HitNormal, Slot);
+}
+
+// The beam's colour slot: 1 for a blue player's with the BeamColor setting
+// blank, otherwise 0 (red, no team, or the setting's colour)
+static function byte BeamSlot(SuperShockBeamFire F)
+{
+    local PlayerReplicationInfo PRI;
+    local color C;
+
+    if ( CustomColor(C) )
+        return 0;
+    if ( F.Instigator != None )
+        PRI = F.Instigator.PlayerReplicationInfo;
+    if ( PRI != None && PRI.Team != None && PRI.Team.TeamIndex == 1 )
+        return 1;
+    return 0;
 }
 
 // SuperShockBeamFire.SpawnBeamEffect, with our beam (IBTintedBeam): in the
 // BeamColor setting's colour, or with it blank, the team's (BlueTeamColor for
 // blue, RedTeamColor for red and for no team, as stock's beam is red then).
-// Picked on the server; the beam replicates with its colour.
-static function SpawnBeam(SuperShockBeamFire F, vector Start, rotator Dir, vector HitLocation, vector HitNormal)
+// Picked on the server; the beam replicates with its colour and slot.
+static function SpawnBeam(SuperShockBeamFire F, vector Start, rotator Dir, vector HitLocation, vector HitNormal, byte Slot)
 {
     local IBTintedBeam Beam;
-    local PlayerReplicationInfo PRI;
     local color C;
 
     if ( !CustomColor(C) )
     {
-        if ( F.Instigator != None )
-            PRI = F.Instigator.PlayerReplicationInfo;
-        if ( PRI != None && PRI.Team != None && PRI.Team.TeamIndex == 1 )
+        if ( Slot == 1 )
             C = default.BlueTeamColor;
         else
             C = default.RedTeamColor;
@@ -105,6 +134,7 @@ static function SpawnBeam(SuperShockBeamFire F, vector Start, rotator Dir, vecto
     if ( Beam != None )
     {
         Beam.BeamColor = C;
+        Beam.Slot = Slot;
         Beam.AimAt(HitLocation, HitNormal);
     }
 }
