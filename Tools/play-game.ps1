@@ -11,6 +11,8 @@
 #   play dm rank             random DM map with "rank" in its name
 #   play ctf face ?NumBots=8?Difficulty=5   extra URL options (see RandomDM.ps1)
 #   play tdm ?Mutator=UT2026.UT2026Mutator  your own mutator list instead
+#   play idm                 DM with instagib added (also itdm, ivctf, ibr,
+#                            idom, ions; ictf is the stock Instagib CTF game)
 #
 # Run through play.cmd beside it, like build.cmd: this file isn't named
 # play.ps1 so that "play" in PowerShell finds play.cmd, which bypasses the
@@ -18,21 +20,28 @@
 
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Words)
 
-# game types: class, and the map name prefix they play on
+# game types: class, the map name prefix they play on, and for an instagib
+# variant ($true), the instagib mutator added (unless one's already there)
 $Games = [ordered]@{
-    dm   = @('XGame.xDeathMatch',             'DM')
-    tdm  = @('XGame.xTeamGame',               'DM')
-    ctf  = @('XGame.xCTFGame',                'CTF')
-    ictf = @('XGame.InstagibCTF',             'CTF')
-    vctf = @('XGame.xVehicleCTFGame',         'VCTF')
-    br   = @('XGame.xBombingRun',             'BR')
-    dom  = @('XGame.xDoubleDom',              'DOM')
-    ons  = @('Onslaught.ONSOnslaughtGame',    'ONS')
-    as   = @('UT2k4Assault.ASGameInfo',       'AS')
-    lms  = @('BonusPack.xLastManStandingGame', 'DM')
-    mut  = @('BonusPack.xMutantGame',         'DM')
-    inv  = @('SkaarjPack.Invasion',           'DM')
-    gg   = @('GunGame.GunGame',               'DM')
+    dm    = @('XGame.xDeathMatch',             'DM')
+    idm   = @('XGame.xDeathMatch',             'DM',   $true)
+    tdm   = @('XGame.xTeamGame',               'DM')
+    itdm  = @('XGame.xTeamGame',               'DM',   $true)
+    ctf   = @('XGame.xCTFGame',                'CTF')
+    ictf  = @('XGame.InstagibCTF',             'CTF')
+    vctf  = @('XGame.xVehicleCTFGame',         'VCTF')
+    ivctf = @('XGame.xVehicleCTFGame',         'VCTF', $true)
+    br    = @('XGame.xBombingRun',             'BR')
+    ibr   = @('XGame.xBombingRun',             'BR',   $true)
+    dom   = @('XGame.xDoubleDom',              'DOM')
+    idom  = @('XGame.xDoubleDom',              'DOM',  $true)
+    ons   = @('Onslaught.ONSOnslaughtGame',    'ONS')
+    ions  = @('Onslaught.ONSOnslaughtGame',    'ONS',  $true)
+    as    = @('UT2k4Assault.ASGameInfo',       'AS')
+    lms   = @('BonusPack.xLastManStandingGame', 'DM')
+    mut   = @('BonusPack.xMutantGame',         'DM')
+    inv   = @('SkaarjPack.Invasion',           'DM')
+    gg    = @('GunGame.GunGame',               'DM')
 }
 
 function Show-Usage {
@@ -51,7 +60,7 @@ foreach ($W in $Words) {
     else { Show-Usage; exit 1 }
 }
 if (-not $Type -or -not $Games.Contains($Type)) { Show-Usage; exit 1 }
-$Game, $Prefix = $Games[$Type]
+$Game, $Prefix, $Instagib = $Games[$Type]
 
 if (Get-Process UT2004 -ErrorAction SilentlyContinue) {
     Write-Host 'UT2004 is already running.' -ForegroundColor Red
@@ -81,6 +90,12 @@ if ($Options -notmatch '(?i)\?Mutator=') {
     }
 }
 $Url += $Options
+
+# instagib or zoom instagib, either one, already in the list counts
+if ($Instagib -and $Url -notmatch '(?i)[?=,]XGame\.Mut(Zoom)?InstaGib(,|\?|$)') {
+    if ($Url -match '(?i)\?Mutator=') { $Url = $Url -replace '(?i)(\?Mutator=[^?]*)', '$1,XGame.MutInstaGib' }
+    else { $Url += '?Mutator=XGame.MutInstaGib' }
+}
 
 Write-Host "$Map ($Game)" -ForegroundColor Green
 if ($Url -match '\?Mutator=([^?]*)') { Write-Host ('mutators: ' + ($Matches[1] -replace ',', ', ')) -ForegroundColor DarkGray }
