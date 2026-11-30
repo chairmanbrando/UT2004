@@ -10,6 +10,8 @@ A texture package of flat greys at 64x64 for blocking out maps in UnrealEd.
 | `Graybox.Objects` | 0.6 | 153 | Decorations and obstacles |
 | `Graybox.Doors` | 0.4 | 102 | Literal doors or zone portals |
 | `Graybox.Windows` | 0.9 | 230 | Literal windows or light emitters |
+| `Graybox.White` | 1.0 | 255 |  |
+| `Graybox.Black` | 0.0 | 0 |  |
 
 ## Install
 
