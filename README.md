@@ -20,9 +20,10 @@ Each package's folder holds a ready-to-use build, laid out the way UT2004's own 
 
 A `.u` always needs its `.ucl` beside it. Without it, the mutator or game type won't show up in the menus.
 
-Once they're in, mutators show up in the Mutators list under Instant Action or Host Game, and Gun Game shows up in the list of game types. To run a mutator on a server, also add its package to `ServerPackages` under `[Engine.GameEngine]` in the server's `UT2004.ini`, so connecting players download it:
+Once they're in, mutators show up in the Mutators list under Instant Action or Host Game, and Gun Game shows up in the list of game types. To run a mutator or gametype on a server, also add its package to `ServerPackages` under `[Engine.GameEngine]` in the server's `UT2004.ini`, so connecting players download it:
 
 ~~~ini
+ServerPackages=AdrenalineReward
 ServerPackages=GunGame
 ~~~
 
