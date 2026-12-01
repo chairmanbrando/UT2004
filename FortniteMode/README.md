@@ -24,13 +24,22 @@ On by default. Each life starts in TPP. F4 still switches back and forth.
 **Sprinting**\
 On by default. Turns the Sprint control (below) on or off for everyone.
 
+**Sprint Widens View**\
+Off by default. Sprinting widens your field of view by up to 10%, easing in as you speed up and back out as you slow down.
+
 ## Controls
 
-**Swap Camera Shoulder**\
+#### Swap Camera Shoulder
+
 Moves the camera between your right and left shoulder. Bind it under `Settings > Input > Configure Controls` in the Fortnite Mode section or from the console with `set input <key> SwapShoulder`. Your choice sticks through deaths, and each new match starts on the right.
 
-**Sprint**\
-Hold to run up to 40% faster (as fast as the Speed combo) while moving forward. Strafing and backpedaling remain normal speed, and you can't fire or put up your shield while sprinting. The crosshair hides as a reminder. There's no stamina to deal with; you remain at sprinting speed until you release the key or do a move that stops it. Bind it in the same menu section as above or with `set input <key> Button bSprint`. Sprinting while under the effects of the Speed combo does nothing; Speed is sprinting on steroids already.
+#### Sprint
+
+Hold to run up to 40% faster (as fast as the Speed combo) while moving forward. Bind it in the same menu section as above or with `set input <key> Button bSprint`. Sprinting while under the effects of the Speed combo does nothing; Speed is sprinting on steroids already.
+
+You can't shoot or put up your shield while sprinting. The crosshair hides while you can't shoot as a handy reminder. There's no stamina to deal with, mostly because I hate that crap. You remain at sprinting speed until you release the key or do a move that stops it. Does this mean you can sprint your way home with a flag in your hands? Yes, it does.
+
+However, regaining the ability to shoot is not instant! Ending a sprint keeps you locked out (thus keeping the crosshair hidden) for half a second. This happens regardless of how your sprinting ends: you let go of your key, run into a wall, get blasted the other direction, etc. Balance and such; you can sprint all you want but what might it cost if you overuse it?
 
 ## Compatibility
 

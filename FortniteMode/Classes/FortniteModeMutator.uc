@@ -12,9 +12,11 @@ class FortniteModeMutator extends Mutator
 
 var config bool bStartThirdPerson;
 var config bool bAllowSprint;
+var config bool bSprintFOV;
 
 var localized string ThirdPersonDisplayText, ThirdPersonDescText;
 var localized string SprintDisplayText, SprintDescText;
+var localized string SprintFOVDisplayText, SprintFOVDescText;
 
 // before anyone joins, so everyone gets ours
 function PostBeginPlay()
@@ -40,7 +42,8 @@ static function FillPlayInfo(PlayInfo PlayInfo)
 {
     Super.FillPlayInfo(PlayInfo);
     PlayInfo.AddSetting(default.RulesGroup, "bStartThirdPerson", default.ThirdPersonDisplayText, 0, 1, "Check");
-    PlayInfo.AddSetting(default.RulesGroup, "bAllowSprint", default.SprintDisplayText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bAllowSprint", default.SprintDisplayText, 0, 2, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bSprintFOV", default.SprintFOVDisplayText, 0, 3, "Check");
 }
 
 static event string GetDescriptionText(string PropName)
@@ -49,6 +52,8 @@ static event string GetDescriptionText(string PropName)
         return default.ThirdPersonDescText;
     if ( PropName == "bAllowSprint" )
         return default.SprintDescText;
+    if ( PropName == "bSprintFOV" )
+        return default.SprintFOVDescText;
     return Super.GetDescriptionText(PropName);
 }
 
@@ -60,6 +65,8 @@ defaultproperties
     bAllowSprint=True
     SprintDisplayText="Sprinting"
     SprintDescText="A bindable Sprint button: 40% faster moving forward, no firing. Does nothing during a Speed combo."
+    SprintFOVDisplayText="Sprint Widens View"
+    SprintFOVDescText="Sprinting widens the field of view by up to 10%, following your speed up to a sprint and back down."
     GroupName="FortniteMode"
     bAddToServerPackages=True
     FriendlyName="Fortnite Mode"

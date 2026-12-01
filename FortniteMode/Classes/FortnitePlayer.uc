@@ -14,9 +14,11 @@
 
 class FortnitePlayer extends xPlayer;
 
-// the server's Start in Third Person and Sprinting settings, sent to the owner
+// the server's Start in Third Person, Sprinting and Sprint Widens View
+// settings, sent to the owner
 var bool bStartBehind;
 var bool bSprintAllowed;
+var bool bSprintWidensFOV;
 
 // the behind-view camera: where it looks past (forward, right, up from the
 // pawn) and how far back it sits, as a share of stock's distance
@@ -56,6 +58,25 @@ var float SprintBaseSpeed;  // its GroundSpeed before, and after
 var float SprintSpeed;
 var float SprintScale;
 var float SprintRampTime;   // seconds from running speed to full sprint speed
+// Stopping a sprint isn't instant either: speed eases back down to a run over
+// SprintSlowTime (by velocity, as the ramp up), and the gun can't fire until
+// that long after the sprint ended (SprintStopTime, on the owner's machine)
+var float SprintSlowTime;
+var bool bSprintSlowing;
+var float SprintStopTime;
+// With the Sprint Widens View setting (bSprintWidensFOV), the view widens by
+// up to SprintFOVScale while sprinting, with how far the
+// pawn's speed is between a run and a sprint, so it follows the ramp up and
+// the slow down; SprintFOVLevel (0-1) moves no faster than a full change per
+// SprintFOVTurnTime, so hitting a wall doesn't snap it. Only on the owner's
+// machine, added just for drawing (UpdateSprintFOV) and taken off before
+// stock's AdjustView, which pulls FOVAngle back to DesiredFOV every tick.
+var float SprintFOVScale;
+var float SprintFOVLevel;
+var float SprintFOVApplied; // what's added to FOVAngle now
+var float SprintFOVSet;     // FOVAngle with it added, to tell if something's set it since
+var float SprintFOVTime;
+var float SprintFOVTurnTime;
 var float SprintCone;      // how close to straight ahead the move must be (cosine)
 var bool bSprintHidCrosshair;   // the crosshair was on and is hidden while sprinting
 
@@ -77,7 +98,7 @@ var float StepMaxJump;      // a bigger jump in one frame isn't a step
 replication
 {
     reliable if ( bNetOwner && Role == ROLE_Authority )
-        bStartBehind, bSprintAllowed;
+        bStartBehind, bSprintAllowed, bSprintWidensFOV;
     reliable if ( Role < ROLE_Authority )
         ServerSetShoulder, ServerSetSprint;
 }
@@ -89,6 +110,7 @@ function PostBeginPlay()
     {
         bStartBehind = class'FortniteModeMutator'.default.bStartThirdPerson;
         bSprintAllowed = class'FortniteModeMutator'.default.bAllowSprint;
+        bSprintWidensFOV = class'FortniteModeMutator'.default.bSprintFOV;
     }
     ShoulderSide = ShoulderTarget();
 }
@@ -118,31 +140,42 @@ function ServerSetSprint(bool bHeld)
     bSprintHeld = bHeld;
 }
 
-// While sprinting, the fire buttons are let go (weapons start and stop
-// firing off them), so firing after a sprint takes a fresh press. A charging
-// weapon (rockets, bio) lets its shot go, as on release.
-function StopFireForSprint()
+// sprinting, or not yet SprintSlowTime past the end of a sprint
+function bool SprintBlocksFire()
 {
     if ( bSprinting )
+        SprintStopTime = Level.TimeSeconds;
+    return bSprinting || Level.TimeSeconds - SprintStopTime < SprintSlowTime;
+}
+
+// While sprinting and slowing from it, the fire buttons are let go (weapons
+// start and stop firing off them), so firing after a sprint takes a fresh
+// press. A charging weapon (rockets, bio) lets its shot go, as on release.
+function StopFireForSprint()
+{
+    if ( SprintBlocksFire() )
     {
         bFire = 0;
         bAltFire = 0;
     }
 }
 
-// No crosshair while sprinting, since there's no firing. HUD.bCrosshairShow
-// is the player's saved setting, but only a SaveConfig writes it, and this
-// only hides one that was on and puts it back (as stock vehicles do).
+// No crosshair while firing's blocked by a sprint. HUD.bCrosshairShow is the
+// player's saved setting, but only a SaveConfig writes it, and this only
+// hides one that was on and puts it back (as stock vehicles do).
 function SprintCrosshair()
 {
+    local bool bBlocked;
+
     if ( myHUD == None )
         return;
-    if ( bSprinting && !bSprintHidCrosshair && myHUD.bCrosshairShow )
+    bBlocked = SprintBlocksFire();
+    if ( bBlocked && !bSprintHidCrosshair && myHUD.bCrosshairShow )
     {
         myHUD.bCrosshairShow = false;
         bSprintHidCrosshair = true;
     }
-    else if ( !bSprinting && bSprintHidCrosshair )
+    else if ( !bBlocked && bSprintHidCrosshair )
     {
         myHUD.bCrosshairShow = true;
         bSprintHidCrosshair = false;
@@ -164,6 +197,7 @@ event PlayerTick(float DeltaTime)
 
     if ( Viewport(Player) != None )
         StopFireForSprint();
+    RemoveSprintFOV();
     Super.PlayerTick(DeltaTime);
     if ( Viewport(Player) != None )
     {
@@ -212,23 +246,96 @@ function RestoreSprintSpeed()
     SprintPawn = None;
 }
 
-// DeltaTime is the move's, for the ramp up to full sprint speed
+// How far into a sprint the pawn's speed is: 0 at a run (or not sprinting or
+// slowing from one), 1 at full sprint speed
+function float SprintProgress()
+{
+    local vector Horiz;
+
+    if ( Pawn == None || Vehicle(Pawn) != None || (!bSprinting && !bSprintSlowing) || SprintBaseSpeed <= 0 )
+        return 0;
+    Horiz = Pawn.Velocity;
+    Horiz.Z = 0;
+    return FClamp((VSize(Horiz) - SprintBaseSpeed) / (SprintBaseSpeed * (SprintScale - 1)), 0, 1);
+}
+
+// the widening off again, unless something's set the FOV since (a respawn,
+// a zoom reset), which then stands
+function RemoveSprintFOV()
+{
+    if ( SprintFOVApplied != 0 && FOVAngle == SprintFOVSet )
+        FOVAngle -= SprintFOVApplied;
+    SprintFOVApplied = 0;
+}
+
+// at drawing time, on the owner's machine
+function UpdateSprintFOV()
+{
+    local float DeltaTime, Goal, Step;
+
+    RemoveSprintFOV();
+    DeltaTime = Level.TimeSeconds - SprintFOVTime;
+    SprintFOVTime = Level.TimeSeconds;
+    if ( Viewport(Player) == None )
+        return;
+
+    if ( bSprintWidensFOV )
+        Goal = SprintProgress();
+    Step = FMax(DeltaTime, 0) / Level.TimeDilation / FMax(SprintFOVTurnTime, 0.01);
+    if ( SprintFOVLevel < Goal )
+        SprintFOVLevel = FMin(Goal, SprintFOVLevel + Step);
+    else
+        SprintFOVLevel = FMax(Goal, SprintFOVLevel - Step);
+
+    if ( SprintFOVLevel > 0 )
+    {
+        SprintFOVApplied = FOVAngle * SprintFOVScale * SprintFOVLevel;
+        FOVAngle += SprintFOVApplied;
+        SprintFOVSet = FOVAngle;
+    }
+}
+
+// DeltaTime is the move's, for the ramp up to full sprint speed and the
+// ease back down after
 function SetSprinting(bool bOn, optional float DeltaTime)
 {
     local vector Horiz;
     local float Ramp;
 
     RestoreSprintSpeed();
+    if ( bSprinting && !bOn )
+        bSprintSlowing = true;
     bSprinting = bOn;
+    if ( Pawn == None )
+    {
+        bSprintSlowing = false;
+        return;
+    }
+    Horiz = Pawn.Velocity;
+    Horiz.Z = 0;
     if ( bOn )
     {
+        bSprintSlowing = false;
         SprintPawn = Pawn;
         SprintBaseSpeed = Pawn.GroundSpeed;
-        Horiz = Pawn.Velocity;
-        Horiz.Z = 0;
         Ramp = SprintBaseSpeed * (SprintScale - 1) / FMax(SprintRampTime, 0.01) * DeltaTime;
         SprintSpeed = FClamp(VSize(Horiz) + Ramp, SprintBaseSpeed, SprintBaseSpeed * SprintScale);
         Pawn.GroundSpeed = SprintSpeed;
+    }
+    // slowing: in the air it waits for the landing; on the ground the cap
+    // drops from the pawn's speed until it's back to a run
+    else if ( bSprintSlowing && Pawn.Physics != PHYS_Falling )
+    {
+        Ramp = Pawn.GroundSpeed * (SprintScale - 1) / FMax(SprintSlowTime, 0.01) * DeltaTime;
+        SprintSpeed = FMin(VSize(Horiz) - Ramp, Pawn.GroundSpeed * SprintScale);
+        if ( Pawn.Physics != PHYS_Walking || Vehicle(Pawn) != None || SprintSpeed <= Pawn.GroundSpeed )
+            bSprintSlowing = false;
+        else
+        {
+            SprintPawn = Pawn;
+            SprintBaseSpeed = Pawn.GroundSpeed;
+            Pawn.GroundSpeed = SprintSpeed;
+        }
     }
 }
 
@@ -259,6 +366,7 @@ state PlayerWalking
     function EndState()
     {
         SetSprinting(false);
+        bSprintSlowing = false;
         Super.EndState();
     }
 }
@@ -305,6 +413,7 @@ function rotator AdjustAim(FireProperties FiredAmmunition, vector ProjStart, int
 event PlayerCalcView(out Actor ViewActor, out vector CameraLocation, out rotator CameraRotation)
 {
     SmoothSteps();
+    UpdateSprintFOV();
     Super.PlayerCalcView(ViewActor, CameraLocation, CameraRotation);
 }
 
@@ -526,6 +635,10 @@ defaultproperties
     EdgeClear=24.0
     SprintScale=1.4
     SprintRampTime=1.0
+    SprintSlowTime=0.5
+    SprintFOVScale=0.1
+    SprintFOVTurnTime=0.2
+    SprintStopTime=-1000.0
     StepMaxJump=48.0
     SprintCone=0.7
 }
