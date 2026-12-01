@@ -18,8 +18,8 @@ This is all in theory, of course. I haven't played this online, so maybe TPP is 
 
 ## Mutator Settings
 
-**Start in Third Person**\
-On by default. Each life starts in TPP. F4 still switches back and forth.
+**Lock Third Person**\
+Off by default. Each life always starts in TPP; with this on, players can't switch to FPP.
 
 **Sprinting**\
 On by default. Turns the Sprint control (below) on or off for everyone.

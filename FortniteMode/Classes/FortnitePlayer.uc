@@ -1,6 +1,7 @@
 //==============================================================================
 //  The player controller for Fortnite Mode: an over-the-shoulder behind view
-//  that aims properly, and (with bStartBehind) starts each life in it.
+//  that aims properly, starting each life in it (and with bLockBehind, kept
+//  in it on foot).
 //  SwapShoulder (bindable in the controls menu: FortniteKeyBinding) moves the
 //  camera to the other shoulder, for the rest of the match. Sprint
 //  (Button bSprint) runs faster straight ahead, with no firing.
@@ -14,9 +15,9 @@
 
 class FortnitePlayer extends xPlayer;
 
-// the server's Start in Third Person, Sprinting and Sprint Widens View
-// settings, sent to the owner
-var bool bStartBehind;
+// the server's Lock Third Person, Sprinting and Sprint Widens View settings,
+// sent to the owner
+var bool bLockBehind;
 var bool bSprintAllowed;
 var bool bSprintWidensFOV;
 
@@ -98,7 +99,7 @@ var float StepMaxJump;      // a bigger jump in one frame isn't a step
 replication
 {
     reliable if ( bNetOwner && Role == ROLE_Authority )
-        bStartBehind, bSprintAllowed, bSprintWidensFOV;
+        bLockBehind, bSprintAllowed, bSprintWidensFOV;
     reliable if ( Role < ROLE_Authority )
         ServerSetShoulder, ServerSetSprint;
 }
@@ -108,7 +109,7 @@ function PostBeginPlay()
     Super.PostBeginPlay();
     if ( Role == ROLE_Authority )
     {
-        bStartBehind = class'FortniteModeMutator'.default.bStartThirdPerson;
+        bLockBehind = class'FortniteModeMutator'.default.bLockThirdPerson;
         bSprintAllowed = class'FortniteModeMutator'.default.bAllowSprint;
         bSprintWidensFOV = class'FortniteModeMutator'.default.bSprintFOV;
     }
@@ -375,7 +376,7 @@ state PlayerWalking
 function Restart()
 {
     Super.Restart();
-    if ( bStartBehind && Pawn != None && Vehicle(Pawn) == None )
+    if ( Pawn != None && Vehicle(Pawn) == None )
     {
         bBehindView = true;
         ClientSetBehindView(true);
@@ -387,8 +388,31 @@ function Restart()
 function ClientRestart(Pawn NewPawn)
 {
     Super.ClientRestart(NewPawn);
-    if ( bStartBehind && Pawn != None && Vehicle(Pawn) == None )
+    if ( Pawn != None && Vehicle(Pawn) == None )
         ClientSetBehindView(true);
+}
+
+// With Lock Third Person, players on foot can't switch to 1st person.
+// Vehicles, and spectating or being dead, keep stock's view switching.
+function bool BehindViewLocked()
+{
+    return bLockBehind && Pawn != None && Vehicle(Pawn) == None;
+}
+
+// "behindview 0/1" from the console
+exec function BehindView(bool B)
+{
+    if ( !B && BehindViewLocked() )
+        return;
+    Super.BehindView(B);
+}
+
+// F4 (ToggleBehindView), on the server
+function ServerToggleBehindView()
+{
+    if ( bBehindView && BehindViewLocked() )
+        return;
+    Super.ServerToggleBehindView();
 }
 
 // Stock's, with its aim help (a nearby target locked onto) kept as in 1st
