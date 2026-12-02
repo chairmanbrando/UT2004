@@ -102,5 +102,12 @@ if ($Instagib -and $Url -notmatch '(?i)[?=,]XGame\.Mut(Zoom)?InstaGib(,|\?|$)') 
 }
 
 Write-Host "$Map ($Game)" -ForegroundColor Green
-if ($Url -match '\?Mutator=([^?]*)') { Write-Host ('mutators: ' + ($Matches[1] -replace ',', ', ')) -ForegroundColor DarkGray }
+if ($Url -match '\?Mutator=([^?]*)') {
+    # Pkg.MutPkg, Pkg.PkgMutator and the like shown as just Pkg; others in full
+    $Shown = foreach ($M in ($Matches[1] -split ',')) {
+        $Pkg, $Class = $M -split '\.', 2
+        if ($Class -and $Class.IndexOf($Pkg, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $Pkg } else { $M }
+    }
+    Write-Host ('mutators: ' + ($Shown -join ', ')) -ForegroundColor DarkGray
+}
 Start-Process (Join-Path $System 'UT2004.exe') -ArgumentList $Url -WorkingDirectory $System
