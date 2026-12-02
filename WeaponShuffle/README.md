@@ -1,6 +1,6 @@
 # Weapon Shuffle
 
-Disappointed in how a map has its weapons laid out? Want some variety after 22 years? Try this! It randomly moves the map's weapons between its weapon bases at the start of each match so you don't have to edit the map.
+Disappointed in how a map has its weapons laid out? Want some variety after 22 years? Try this! It randomly moves the map's weapons between its weapon bases at the start of each match so you don't have to edit the map to try a different setup.
 
 ## How Goes It?
 
@@ -15,8 +15,9 @@ Ammo can follow the weapons too. Each ammo pickup belongs to the nearest weapon 
 Offline, as a listen server's host, or as an admin:
 
 - `mutate shuffle` reshuffles mid-match, starting from the map's own layout each time.
-- `mutate shuffle save` saves the current layout for this map. Whenever the map loads with this mutator, it uses that layout instead of shuffling.
-- `mutate shuffle clear` deletes this map's saved layout so it gets shuffled again next time it comes up.
+- `mutate shuffle save` saves the current layout for this map. Whenever the map next loads with this mutator, it uses that layout instead of shuffling.
+- `mutate shuffle skip` marks this map as never shuffled, for maps whose own layout is fine.
+- `mutate shuffle clear` deletes this map's saved layout (or skip flag) so it gets shuffled again next load.
 - `mutate unshuffle` puts every weapon (and its ammo) back where the map has it, for the rest of the match or until you shuffle again.
 
 Saved layouts are stored in `System/WeaponShuffle.ini`. They record which base's original weapon each base holds rather than weapon names, so a saved layout still works if you change your weapon mutators.

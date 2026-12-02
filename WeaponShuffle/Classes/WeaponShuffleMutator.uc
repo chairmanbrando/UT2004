@@ -19,8 +19,10 @@
 //    event, tag). Ammo for weapons only in lockers or wildcards stays.
 //  - "mutate shuffle" reshuffles from the map's own layout mid-match,
 //    "mutate shuffle save" saves the current layout for this map, and
-//    "mutate shuffle clear" deletes it, and "mutate unshuffle" puts the map's
-//    own layout back. Offline, from a listen server's host, or from an admin.
+//    "mutate shuffle skip" saves that this map is never shuffled, "mutate
+//    shuffle clear" deletes what's saved, and "mutate unshuffle" puts the
+//    map's own layout back. Offline, from a listen server's host, or from an
+//    admin.
 //  Layouts are saved as which base's original weapon each base holds, by
 //  actor name, so they still work with other weapon mutators.
 //==============================================================================
@@ -58,7 +60,7 @@ var array<AmmoSpot> AmmoSpots;
 var localized string ChanceDisplayText, ChanceDescText;
 var localized string AmmoModeDisplayText, AmmoModeDescText, AmmoModeOptions;
 var localized string AmmoRadiusDisplayText, AmmoRadiusDescText;
-var localized string ShuffledText, UnshuffledText, SavedText, ClearedText, NoBasesText, UsageText;
+var localized string ShuffledText, UnshuffledText, SavedText, SkipText, ClearedText, NoBasesText, UsageText;
 
 function Tick(float DeltaTime)
 {
@@ -417,6 +419,11 @@ function bool LoadLayout()
     local int i, b, f;
 
     L = GetLayout();
+    if ( L.bNoShuffle )
+    {
+        log(self$": "$GetURLMap()@"is saved as not shuffled");
+        return true;
+    }
     if ( L.Entries.Length == 0 )
         return false;
 
@@ -453,6 +460,7 @@ function SaveLayout()
     local int i;
 
     L = GetLayout();
+    L.bNoShuffle = false;
     L.Entries.Length = Bases.Length;
     for ( i = 0; i < Bases.Length; i++ )
     {
@@ -474,11 +482,24 @@ function string WeaponLabel(class<Weapon> W)
     return string(W);
 }
 
+// no layout, just that the map's own is kept; put back now too
+function SkipLayout()
+{
+    local WeaponShuffleLayout L;
+
+    Unshuffle();
+    L = GetLayout();
+    L.bNoShuffle = true;
+    L.Entries.Length = 0;
+    L.SaveConfig();
+}
+
 function ClearLayout()
 {
     local WeaponShuffleLayout L;
 
     L = GetLayout();
+    L.bNoShuffle = false;
     L.Entries.Length = 0;
     L.ClearConfig();
 }
@@ -503,6 +524,11 @@ function Mutate(string MutateString, PlayerController Sender)
         {
             SaveLayout();
             Sender.ClientMessage(Repl(SavedText, "%m", GetURLMap()));
+        }
+        else if ( Arg ~= "skip" )
+        {
+            SkipLayout();
+            Sender.ClientMessage(Repl(SkipText, "%m", GetURLMap()));
         }
         else if ( Arg ~= "clear" )
         {
@@ -571,9 +597,10 @@ defaultproperties
     ShuffledText="Weapons shuffled: %n of %t bases changed."
     UnshuffledText="Weapons back where the map has them."
     SavedText="Weapon layout saved for %m; it'll be used whenever the map loads."
+    SkipText="%m won't be shuffled when it loads; weapons are back where the map has them."
     ClearedText="Saved weapon layout for %m deleted; it'll be shuffled whenever the map loads."
     NoBasesText="This map doesn't have enough weapon bases to shuffle."
-    UsageText="Usage: mutate shuffle (reshuffle), mutate shuffle save, mutate shuffle clear, mutate unshuffle"
+    UsageText="Usage: mutate shuffle (reshuffle), mutate shuffle save, mutate shuffle skip, mutate shuffle clear, mutate unshuffle"
     GroupName="WeaponShuffle"
     FriendlyName="Weapon Shuffle"
     Description="Moves the map's weapons between its weapon bases at the start of each match. Superweapons, lockers and wildcard bases stay put. Like a layout? 'mutate shuffle save' keeps it for that map. Details: https://github.com/chairmanbrando/UT2004/blob/main/WeaponShuffle/README.md"
