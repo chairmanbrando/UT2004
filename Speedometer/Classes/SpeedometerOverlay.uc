@@ -6,7 +6,8 @@
 //  the HUD scale, in the gap before the weapon bar (on a 4:3 screen at HUD
 //  scale 1 there's none, and this overlaps the bar's first slot).
 //  Drawn by the HUD with the rest of its overlays, so it hides along with the
-//  HUD and the scoreboard, and follows whoever you're spectating.
+//  HUD and the scoreboard, and follows whoever you're spectating. Hidden once
+//  the match (or a round) has ended.
 //==============================================================================
 
 class SpeedometerOverlay extends HudOverlay;
@@ -34,6 +35,10 @@ simulated function Render(Canvas C)
 
     H = HUD(Owner);
     if ( H == None || H.PawnOwner == None )
+        return;
+    // none once the match or round is over (PlayerController's GameEnded and
+    // RoundEnded states, which the server puts clients in too)
+    if ( H.PlayerOwner != None && (H.PlayerOwner.IsInState('GameEnded') || H.PlayerOwner.IsInState('RoundEnded')) )
         return;
     P = H.PawnOwner;
 
