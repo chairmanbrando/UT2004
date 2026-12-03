@@ -6,6 +6,7 @@
 //==============================================================================
 
 class DualAssaultRifle extends AssaultRifle
+    HideDropDown
     CacheExempt;
 
 defaultproperties
