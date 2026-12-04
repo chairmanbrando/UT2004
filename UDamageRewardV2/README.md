@@ -37,6 +37,8 @@ The stock UDamage pickup sound is loud and boosted to the point of heavy clippin
 
 There's a further third option for controlling the volume of the warning sound as the UDamage holder hears it. The stock sound plays extra loudly and right at your ears, so that deafening **WARG WARG WARG WARG** is no more.
 
+The extra sound a UDamage holder's shots make is louder too, and online everyone now hears it. In stock UT2004, only the holder (and a listen server's host) does. Allegedly.
+
 #### Offense through defense!
 
 There's also an option to turn the UDamage into a defensive power-up if that's more your speed. When enabled the pickup becomes teal, applying a teal glow to the holder's character model, and provides substantial (two-thirds) damage reduction, halves outside sources of knockback, and eliminates self and falling damage entirely.

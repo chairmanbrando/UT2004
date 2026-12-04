@@ -12,6 +12,9 @@
 //  keeps it instead. Added by UDamageGlowFX; removed on level change.
 //  For defensive UDamage the HUD's UDamage timer icon is made teal too
 //  (TealHudIcon).
+//  Holds actors only from PreRender to PostRender: an Interaction isn't an
+//  Actor, so references it keeps to destroyed actors aren't cleared, and
+//  reading one later crashes.
 //==============================================================================
 
 class UDamageGlowInteraction extends Interaction;
@@ -19,14 +22,14 @@ class UDamageGlowInteraction extends Interaction;
 struct SwapRecord
 {
     var Actor A;
-    var Material Old;	// put back if A still shows Shown
+    var Material Old;    // put back if A still shows Shown
     var Material Shown;
     var float OldCounter;
 };
 
 var Material StockGlow;
-var Material HolderGlow;	// drawn on the holder's character
-var Material WeaponGlow;	// drawn on 1st-person weapons; None keeps the stock glow
+var Material HolderGlow;    // drawn on the holder's character
+var Material WeaponGlow;    // drawn on 1st-person weapons; None keeps the stock glow
 var array<SwapRecord> Swapped;
 var bool bDefensive;
 
