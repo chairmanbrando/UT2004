@@ -16,6 +16,7 @@
 
 # ...These mutator sources.
 !/AdrenalineReward/
+!/ArmorReward/
 !/CoDMode/
 !/CTFHalftime/
 !/DamageNumbers/
@@ -29,7 +30,10 @@
 !/UT2026/
 !/WeaponTest/
 
-# ...but not my todo lists.
+# ...Any maps I've messed with to "improve" them.
+!/Maps/*.md
+!/Maps/DM-Aphrodite-2026.ut2
+
 # ...Any assets packages that may be produced.
 !/Graybox/
 
