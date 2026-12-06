@@ -601,7 +601,7 @@ defaultproperties
     ClearedText="Saved weapon layout for %m deleted; it'll be shuffled whenever the map loads."
     NoBasesText="This map doesn't have enough weapon bases to shuffle."
     UsageText="Usage: mutate shuffle (reshuffle), mutate shuffle save, mutate shuffle skip, mutate shuffle clear, mutate unshuffle"
-    GroupName="WeaponShuffle"
+    GroupName="Arena"
     FriendlyName="Weapon Shuffle"
     Description="Moves the map's weapons between its weapon bases at the start of each match. Superweapons, lockers and wildcard bases stay put. Like a layout? 'mutate shuffle save' keeps it for that map. Details: https://github.com/chairmanbrando/UT2004/blob/main/WeaponShuffle/README.md"
 }
