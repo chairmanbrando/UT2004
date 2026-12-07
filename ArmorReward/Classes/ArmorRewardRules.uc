@@ -30,7 +30,7 @@ function ScoreKill(Controller Killer, Controller Killed)
                 ThrowShards(Killed.Pawn, n, Amount);
         }
         if ( X != None )
-            Log("ArmorReward:" @ X.GetHumanReadableName() @ "died with" @ X.ShieldStrength @ "armor and" @ X.Health @ "health, threw" @ n @ "shards");
+            // Log("ArmorReward:" @ X.GetHumanReadableName() @ "died with" @ X.ShieldStrength @ "armor and" @ X.Health @ "health, threw" @ n @ "shards");
     }
     Super.ScoreKill(Killer, Killed);
 }
