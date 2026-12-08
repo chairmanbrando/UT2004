@@ -3,7 +3,8 @@
 //  size, healing 15 and overhealing as vials do.
 //==============================================================================
 
-class CoDHealthVial extends MiniHealthPack;
+class CoDHealthVial extends MiniHealthPack
+    notplaceable;
 
 defaultproperties
 {

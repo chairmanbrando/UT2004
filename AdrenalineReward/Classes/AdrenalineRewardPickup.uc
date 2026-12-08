@@ -11,7 +11,8 @@
 //  AdrenalinePickup's Touch here.
 //==============================================================================
 
-class AdrenalineRewardPickup extends AdrenalinePickup;
+class AdrenalineRewardPickup extends AdrenalinePickup
+    notplaceable;
 
 var float StayTime;
 
