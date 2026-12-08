@@ -17,6 +17,10 @@
 //    (KillCelebrationsRules, NiceComboMessage).
 //  - Worth it (bWorthIt): "Worth it!" instead for a shock combo kill that
 //    killed its maker too, at any speed.
+//  - Bombs (bBombs): "35-Bomb!" and so on, every 5 kills in a spree past
+//    Wicked Sick (SpreeBombMessage).
+//  - Humiliation (bHumiliation): "Humiliation!" in gold for a Shield Gun kill
+//    (KillCelebrationsRules, HumiliationMessage).
 //  - Smooch (bSmooch): "Smooch!" in blue for killing an enemy from 1m or
 //    closer, by anything (KillCelebrationsRules, SmoochMessage).
 //  - Overkill (bOverkill): "Overkill!" in blue for a killing hit that did
@@ -25,6 +29,8 @@
 //    enemy apart (GibbedMessage).
 //  - Awards (bAwards): stock's announced-only Flak Monkey, Combo Whore, Head
 //    Hunter and Road Rampage shown where spree messages go (AwardMessage).
+//  - Multi-kill count (bMultiKillCount): "H O L Y  S H I T ! (9)", the top
+//    multi-kill message with its kill count (KillCelebrationsDeathMessage).
 //  - Headshot count (bHeadshotCount): "Head Shot!! (7)" from the second headshot kill on, by
 //    stock's own count (HeadshotCountMessage).
 //==============================================================================
@@ -32,8 +38,11 @@
 class MutKillCelebrations extends Mutator;
 
 var config bool bDistance;
+var config bool bMultiKillCount;
 var config bool bHeadshotCount;
 var config bool bAwards;
+var config bool bHumiliation;
+var config bool bBombs;
 var config bool bRocketman;
 var config bool bNiceCombo;
 var config int NiceComboSpeed;
@@ -43,7 +52,9 @@ var config bool bOverkill;
 var config int OverkillAmount;
 var config bool bGibbed;
 
+var localized string MultiKillCountText, MultiKillCountDesc;
 var localized string DistanceText, DistanceDesc, HeadshotCountText, HeadshotCountDesc, AwardsText, AwardsDesc;
+var localized string HumiliationText, HumiliationDesc, BombsText, BombsDesc;
 var localized string RocketmanText, RocketmanDesc, NiceComboText, NiceComboDesc, NiceComboSpeedText, NiceComboSpeedDesc, WorthItText, WorthItDesc, SmoochText, SmoochDesc;
 var localized string OverkillText, OverkillDesc, OverkillAmountText, OverkillAmountDesc, GibbedText, GibbedDesc;
 
@@ -52,13 +63,20 @@ function PostBeginPlay()
     local KillCelebrationsRules G;
 
     Super.PostBeginPlay();
-    if ( bDistance && Level.Game.DeathMessageClass == class'xDeathMessage' )
-        Level.Game.DeathMessageClass = class'KillCelebrationsDeathMessage';
+    if ( Level.Game.DeathMessageClass == class'xDeathMessage' )
+    {
+        if ( bMultiKillCount )
+            Level.Game.DeathMessageClass = class'KillCelebrationsMultiKillDeathMessage';
+        else if ( bDistance )
+            Level.Game.DeathMessageClass = class'KillCelebrationsDeathMessage';
+    }
 
     G = Spawn(class'KillCelebrationsRules');
     G.bDistance = bDistance;
     G.bHeadshotCount = bHeadshotCount;
     G.bAwards = bAwards;
+    G.bHumiliation = bHumiliation;
+    G.bBombs = bBombs;
     G.bRocketman = bRocketman;
     G.bNiceCombo = bNiceCombo;
     G.NiceComboSpeed = NiceComboSpeed;
@@ -77,12 +95,15 @@ static function FillPlayInfo(PlayInfo PlayInfo)
 {
     Super.FillPlayInfo(PlayInfo);
     PlayInfo.AddSetting(default.RulesGroup, "bDistance", default.DistanceText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bMultiKillCount", default.MultiKillCountText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bHeadshotCount", default.HeadshotCountText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bAwards", default.AwardsText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bRocketman", default.RocketmanText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bNiceCombo", default.NiceComboText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "NiceComboSpeed", default.NiceComboSpeedText, 0, 1, "Text", "4;0:9999");
     PlayInfo.AddSetting(default.RulesGroup, "bWorthIt", default.WorthItText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bHumiliation", default.HumiliationText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bBombs", default.BombsText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bSmooch", default.SmoochText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bOverkill", default.OverkillText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "OverkillAmount", default.OverkillAmountText, 0, 1, "Text", "3;1:999");
@@ -94,12 +115,15 @@ static event string GetDescriptionText(string PropName)
     switch ( PropName )
     {
         case "bDistance":       return default.DistanceDesc;
+        case "bMultiKillCount": return default.MultiKillCountDesc;
         case "bHeadshotCount":  return default.HeadshotCountDesc;
         case "bAwards":         return default.AwardsDesc;
         case "bRocketman":      return default.RocketmanDesc;
         case "bNiceCombo":      return default.NiceComboDesc;
         case "NiceComboSpeed":  return default.NiceComboSpeedDesc;
         case "bWorthIt":        return default.WorthItDesc;
+        case "bHumiliation":    return default.HumiliationDesc;
+        case "bBombs":          return default.BombsDesc;
         case "bSmooch":         return default.SmoochDesc;
         case "bOverkill":       return default.OverkillDesc;
         case "OverkillAmount":  return default.OverkillAmountDesc;
@@ -111,16 +135,21 @@ static event string GetDescriptionText(string PropName)
 defaultproperties
 {
     bDistance=True
+    bMultiKillCount=True
     bHeadshotCount=True
     bAwards=True
     bRocketman=True
     bNiceCombo=True
     NiceComboSpeed=790
     bWorthIt=True
+    bHumiliation=True
+    bBombs=True
     bSmooch=True
     bOverkill=True
     OverkillAmount=100
     bGibbed=True
+    MultiKillCountText="Holy Shit Count"
+    MultiKillCountDesc="Adds your multi-kill's kill count to 'Holy Shit!' (or 'Ludicrous!' without mature language)."
     DistanceText="Kill Distances"
     DistanceDesc="Adds how far away your victim or killer was to the 'You killed' and 'You were killed by' messages."
     HeadshotCountText="Headshot Count"
@@ -135,6 +164,10 @@ defaultproperties
     NiceComboSpeedDesc="How fast you must be moving, in any direction, for 'Nice combo!'. Running is 440."
     WorthItText="Worth It Kills"
     WorthItDesc="'Worth it!' for a shock combo that kills an enemy and you too."
+    BombsText="Spree Bombs"
+    BombsDesc="'35-Bomb!', '40-Bomb!' and so on, every 5 kills in a spree past Wicked Sick, where the stock spree messages stop."
+    HumiliationText="Humiliation Kills"
+    HumiliationDesc="'Humiliation!' for killing an enemy with the Shield Gun."
     SmoochText="Smooch Kills"
     SmoochDesc="'Smooch!' for killing an enemy from 1m or closer, with anything."
     OverkillText="Overkill Kills"
@@ -145,6 +178,6 @@ defaultproperties
     GibbedDesc="'Gibbed!' for killing an enemy with a hit that blows them apart."
     GroupName="KillCelebrations"
     FriendlyName="Kill Celebrations"
-    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Nice combo!', 'Smooch!', 'Overkill!', 'Gibbed!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
+    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Nice combo!', 'Humiliation!', 'Smooch!', 'Overkill!', 'Gibbed!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
     bAddToServerPackages=True
 }

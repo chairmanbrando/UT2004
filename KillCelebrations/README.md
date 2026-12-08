@@ -23,24 +23,36 @@ Kill an enemy with a shock combo while you're in the air and moving at 790 units
 
 Bonus: If your combo kills you too, you get **Worth it!** instead.
 
+## Humiliation!
+
+Kill an enemy with the Shield Gun and you get a gold **Humiliation!** message.
+
 ## Smooch!
 
 Kill an enemy from 1m or closer and you both get a blue **Smooch!** message.
 
 ## Overkill! and Giblets!
 
-Kill an enemy with a hit that does way more damage than it needed to dispatch that enemy and you get **Overkill!** If a hit blows them to bits, you get **Giblets!**
+Kill an enemy with a hit that does way more damage than it needed to dispatch that enemy and you get **Overkill!** with a readout of your overkill damage. If a hit blows them to bits, you get **Giblets!**
 
-These are separate despite feeling similar in nature because it turns out gibbing mostly doesn't care about overkill damage. Who knew, right? Whether a kill gibs comes down to a couple of dice rolls:
+These are separate despite feeling similar in nature because it turns out gibbing mostly doesn't care about overkill damage. Mostly. Who knew, right? Whether a kill gibs comes down to a couple of dice rolls:
 
 - The main roll is all about how big the killing hit was. Small hits rarely gib, hits around 100 damage gib about half the time, and 170+ always does.
-- Hits to the body (not the arms, legs, or head) get a second, smaller roll if the first one fails. This one favors weakened enemies, so even a weak hit can sometimes finish off a nearly dead enemy in a shower of giblets.
+- Hits to the body (not the arms, legs, or head) get a second, smaller roll if the first one fails. This one favors weakened enemies, so even a weak hit can sometimes finish off a nearly dead enemy in a shower of giblets. If you've ever flicked someone with tiny bit of damage and they exploded curiously, this is why.
 
 Shock combos and some other things always gib.
 
 ## Headshot Count
 
 Your headshot kills for the match get counted on the usual "Head Shot!!" message from the second one on: "Head Shot!! (2)", "Head Shot!! (3)", and so on.
+
+## Holy Shit Count
+
+Once a multi-kill reaches "Holy Shit!" (eight kills), the message shows its running total: "Holy Shit! (8)", "Holy Shit! (9)", and so on. With mature language turned off, the top message is "Ludicrous!" instead, and that's the one that gets counted.
+
+## Spree Bombs
+
+Killing spree messages usually stop at **Wicked Sick**. Now they go even further beyond. Every 5 more kills gets you a **35-Bomb!**, **40-Bomb!**, and so on. Everyone else sees "Gorge dropped a 35-Bomb!" like they would for any other spree.
 
 ## Awards
 
@@ -55,9 +67,9 @@ And some new ones sans any announcer support, each for 15 kills:
 
 - **Goober!** with the Bio Rifle
 - **Hitscammer!** with the Shock Rifle's beam
-- **Vietnam!** with the Minigun
+- **Charlie Don't Surf!** with the Minigun
 - **Elton John!** with rockets
-- **This ain't Quake 3!** with the Link Gun's beam
+- **This Ain't Quake 3!** with the Link Gun's beam
 
 ## Custom Message Support
 
@@ -90,6 +102,9 @@ RocketmanString="Fly, you fool!"
 NiceComboString="Nice combo!"
 WorthItString="Worth it!"
 
+[HumiliationMessage]
+HumiliationString="Humiliation!"
+
 [SmoochMessage]
 SmoochString="Smooch!"
 
@@ -99,12 +114,16 @@ OverkillString="Overkill!"
 [GibbedMessage]
 GibbedString="Giblets!"
 
+[SpreeBombMessage]
+SelfBombString="%n-Bomb!"
+BombString="%p dropped a %n-Bomb!"
+
 [AwardMessage]
 AwardStrings[0]="Goober!"
 AwardStrings[1]="Hitscammer!"
-AwardStrings[2]="Vietnam!"
+AwardStrings[2]="Charlie Don't Surf!"
 AwardStrings[3]="Elton John!"
-AwardStrings[4]="This ain't Quake 3!"
+AwardStrings[4]="This Ain't Quake 3!"
 ~~~
 
 A few come from the game's own files instead, so you change them there:

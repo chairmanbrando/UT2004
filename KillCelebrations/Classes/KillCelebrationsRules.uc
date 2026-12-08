@@ -40,6 +40,13 @@
 //  which stock counts (headcount: the headshot damage type's ScoreKill, run
 //  before this one), from the second on.
 //
+//  Bombs (bBombs): a spree's every 5 kills past Wicked Sick (30) get everyone
+//  SpreeBombMessage, as stock's spree messages (CheckBomb).
+//
+//  Humiliation (bHumiliation): an enemy killed with the Shield Gun (the
+//  killing hit's damage type, as noted by NetDamage) gets the killer
+//  HumiliationMessage.
+//
 //  Awards (bAwards): stock's Flak Monkey, Combo Whore, Head Hunter and Road
 //  Rampage, which it only announces, get the killer AwardMessage when their
 //  count reaches the award's (CheckAwards), once a match (AwardsShown). So do
@@ -84,6 +91,8 @@ var int AwardKills;                     // how many of one for its award
 var Pawn LastHitPawn;                   // the last hit, its damage type, and when
 var class<DamageType> LastHitType;
 var float LastHitTime;
+var bool bHumiliation;
+var bool bBombs;
 var bool bRocketman;
 var bool bSmooch;
 var int SmoochMeters;
@@ -281,6 +290,43 @@ function NoteDeath(Controller C, vector Spot)
     Deaths[i].Spot = Spot;
 }
 
+// this kill brought Killer a spree message, stock's (5 to 30) or a bomb, in
+// the awards' place: every 5th kill of a spree, which this enemy kill counted
+function bool SpreeAnnounced(Controller Killer)
+{
+    local int Spree;
+
+    if ( Killer.Pawn == None )
+        return false;
+    Spree = Killer.Pawn.GetSpree();
+    if ( Spree > 30 )
+        return ( bBombs && IsBomb(Spree) );
+    return ( Spree >= 5 && Spree % 5 == 0 );
+}
+
+// a spree past 30 that gets a bomb: every 5th kill, but 69 instead of 70
+function bool IsBomb(int Spree)
+{
+    if ( Spree == 69 )
+        return true;
+    return ( Spree % 5 == 0 && Spree != 70 );
+}
+
+// every 5 kills in a spree past Wicked Sick (30), where stock's stop: stock
+// counts it (DeathMatch.Killed, Pawn.IncrementSpree) before this
+function CheckBomb(Controller Killer)
+{
+    local int Spree;
+    local Controller C;
+
+    Spree = Killer.Pawn.GetSpree();
+    if ( Spree <= 30 || !IsBomb(Spree) )
+        return;
+    for ( C = Level.ControllerList; C != None; C = C.NextController )
+        if ( PlayerController(C) != None )
+            PlayerController(C).ReceiveLocalizedMessage(class'SpreeBombMessage', Spree, Killer.PlayerReplicationInfo);
+}
+
 // shows Killer any award their counts have just reached. Stock's four it
 // counts itself, in the damage type's ScoreKill, before this one; the rest
 // (AwardTypes) are counted here, by the killing hit's damage type as noted
@@ -335,16 +381,20 @@ function ShowAward(Controller Killer, int i, int Award)
 {
     local Controller C;
     local PlayerController PC;
+    local int MsgSwitch;
 
     if ( (AwardsShown[i].Bits & (1 << Award)) != 0 )
         return;
     AwardsShown[i].Bits = AwardsShown[i].Bits | (1 << Award);
+    MsgSwitch = Award;
+    if ( SpreeAnnounced(Killer) )
+        MsgSwitch += class'AwardMessage'.default.BelowSpree;
 
     for ( C = Level.ControllerList; C != None; C = C.NextController )
     {
         PC = PlayerController(C);
         if ( PC != None && (PC == Killer || IsWatching(PC, Killer)) )
-            PC.ReceiveLocalizedMessage(class'AwardMessage', Award, Killer.PlayerReplicationInfo);
+            PC.ReceiveLocalizedMessage(class'AwardMessage', MsgSwitch, Killer.PlayerReplicationInfo);
     }
 }
 
@@ -360,7 +410,7 @@ function ScoreKill(Controller Killer, Controller Killed)
     local Controller C;
     local PlayerController PC;
     local vector From;
-    local bool bMeasured, bRocketKill, bSmoochKill, bOverkillKill, bGibbedKill;
+    local bool bMeasured, bRocketKill, bSmoochKill, bOverkillKill, bGibbedKill, bHumiliationKill;
     local int Headshots;
     local int Meters;
 
@@ -375,6 +425,8 @@ function ScoreKill(Controller Killer, Controller Killed)
         else
             bMeasured = FindDeath(Killer, From);
         bRocketKill = IsRocketman(Killer, Killed);
+        bHumiliationKill = ( bHumiliation && LastHitPawn == Killed.Pawn && LastHitTime == Level.TimeSeconds
+            && ClassIsChildOf(LastHitType, class'DamTypeShieldImpact') && IsEnemyKill(Killer, Killed) );
         if ( IsComboDeath(Killed) && IsEnemyKill(Killer, Killed) )
             NoteComboKill(Killer, IsNiceComboSpeed(Killer));
         if ( IsEnemyKill(Killer, Killed) && xPawn(Killed.Pawn) != None )
@@ -392,7 +444,7 @@ function ScoreKill(Controller Killer, Controller Killed)
     HeadshotPawn = None;
     ComboPawn = None;
 
-    if ( bMeasured || bRocketKill || bOverkillKill || bGibbedKill || Headshots >= 2 )
+    if ( bMeasured || bRocketKill || bHumiliationKill || bOverkillKill || bGibbedKill || Headshots >= 2 )
     {
         if ( bMeasured )
         {
@@ -410,6 +462,8 @@ function ScoreKill(Controller Killer, Controller Killed)
                     PC.ReceiveLocalizedMessage(class'KillDistanceMessage', Meters + 1, Killer.PlayerReplicationInfo, Killed.PlayerReplicationInfo);
                 if ( bRocketKill )
                     PC.ReceiveLocalizedMessage(class'RocketmanMessage', 0, Killer.PlayerReplicationInfo);
+                if ( bHumiliationKill )
+                    PC.ReceiveLocalizedMessage(class'HumiliationMessage', 0, Killer.PlayerReplicationInfo);
                 if ( bSmoochKill )
                     PC.ReceiveLocalizedMessage(class'SmoochMessage', 0, Killer.PlayerReplicationInfo);
                 if ( bOverkillKill )
@@ -431,6 +485,9 @@ function ScoreKill(Controller Killer, Controller Killed)
 
     if ( bAwards && Killer != None && Killer != Killed )
         CheckAwards(Killer, Killed);
+    if ( bBombs && Killer != None && Killed != None && Killer != Killed && Killer.Pawn != None
+        && Killer.PlayerReplicationInfo != None && Killed.PlayerReplicationInfo != None && IsEnemyKill(Killer, Killed) )
+        CheckBomb(Killer);
 
     if ( Killed != None && Killed.Pawn != None )
         NoteDeath(Killed, Killed.Pawn.Location);
@@ -444,6 +501,8 @@ defaultproperties
     bDistance=True
     bHeadshotCount=True
     bAwards=True
+    bHumiliation=True
+    bBombs=True
     AwardTypes(0)=Class'XWeapons.DamTypeBioGlob'
     AwardTypes(1)=Class'XWeapons.DamTypeShockBeam'
     AwardTypes(2)=Class'XWeapons.DamTypeMinigunBullet'
