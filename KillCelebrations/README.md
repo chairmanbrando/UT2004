@@ -78,17 +78,22 @@ Your edits to your death messages in `XGame.int` will keep working given that th
 - Gorge is bad at video games. (37m)
 - Gorge is a butthole! (37m)
 
-That tacking-on may not look the best, but it's the simplest option that doesn't rely on specific integration with arbitrary settings.
+That tacking-on may not look the best, but it was easy to support. If you'd rather the distance be somewhere specific, put `%d` in your line and the number goes there instead. On these lines, the trailer comes right after the name with no space added, so start it with one if needed.
+
+- Gorge, 37 meters away, has been slain.
+- Did you not see Gorge standing there 37m away?
 
 ~~~ini
 [xKillerMessagePlus]
 YouKilled=" "
-YouKilledTrailer="is bad at video games."
+YouKilledTrailer=", %d meters away, has been slain."
 
 [xVictimMessage]
-YouWereKilledBy=" "
-KilledByTrailer=" is a mean butthole!"
+YouWereKilledBy="Did you not see"
+KilledByTrailer=" standing there %dm away?"
 ~~~
+
+Note that `%d` only gets filled in while this mutator's distances are on. Without them, the game shows it as-is.
 
 #### Changing the new messages
 
