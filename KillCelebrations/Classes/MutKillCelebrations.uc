@@ -1,0 +1,150 @@
+//==============================================================================
+//  Kill Celebrations: messages that celebrate kills.
+//  - Kill distance (bDistance): "You killed X (37m)" on the killer's HUD, and "You were
+//    killed by X! (37m)" on the victim's (KillDistanceVictimMessage).
+//    The game's death message (xDeathMessage, every stock game type's but
+//    Invasion's) becomes KillCelebrationsDeathMessage, whose "You killed"
+//    line is KillDistanceMessage. Other death messages are left alone, and so
+//    the line stays stock there. KillCelebrationsRules measures each kill and
+//    sends the killer, and anyone spectating them, the line again with the
+//    distance; it's a unique message, so it replaces the plain one. Off, the
+//    death message is left stock.
+//  - Rocketman (bRocketman): "Rocketman!" for killing an enemy with a rocket
+//    while they're in the air, too high for a floor shot to reach them
+//    (KillCelebrationsRules, RocketmanMessage).
+//  - Nice combo (bNiceCombo): "Nice combo!" in purple for a shock combo kill
+//    while in the air and moving at NiceComboSpeed or more in any direction
+//    (KillCelebrationsRules, NiceComboMessage).
+//  - Worth it (bWorthIt): "Worth it!" instead for a shock combo kill that
+//    killed its maker too, at any speed.
+//  - Smooch (bSmooch): "Smooch!" in blue for killing an enemy from 1m or
+//    closer, by anything (KillCelebrationsRules, SmoochMessage).
+//  - Overkill (bOverkill): "Overkill!" in blue for a killing hit that did
+//    OverkillAmount or more past what it took (OverkillMessage).
+//  - Gibbed (bGibbed): "Gibbed!" in red for a killing hit that blew the
+//    enemy apart (GibbedMessage).
+//  - Awards (bAwards): stock's announced-only Flak Monkey, Combo Whore, Head
+//    Hunter and Road Rampage shown where spree messages go (AwardMessage).
+//  - Headshot count (bHeadshotCount): "Head Shot!! (7)" from the second headshot kill on, by
+//    stock's own count (HeadshotCountMessage).
+//==============================================================================
+
+class MutKillCelebrations extends Mutator;
+
+var config bool bDistance;
+var config bool bHeadshotCount;
+var config bool bAwards;
+var config bool bRocketman;
+var config bool bNiceCombo;
+var config int NiceComboSpeed;
+var config bool bWorthIt;
+var config bool bSmooch;
+var config bool bOverkill;
+var config int OverkillAmount;
+var config bool bGibbed;
+
+var localized string DistanceText, DistanceDesc, HeadshotCountText, HeadshotCountDesc, AwardsText, AwardsDesc;
+var localized string RocketmanText, RocketmanDesc, NiceComboText, NiceComboDesc, NiceComboSpeedText, NiceComboSpeedDesc, WorthItText, WorthItDesc, SmoochText, SmoochDesc;
+var localized string OverkillText, OverkillDesc, OverkillAmountText, OverkillAmountDesc, GibbedText, GibbedDesc;
+
+function PostBeginPlay()
+{
+    local KillCelebrationsRules G;
+
+    Super.PostBeginPlay();
+    if ( bDistance && Level.Game.DeathMessageClass == class'xDeathMessage' )
+        Level.Game.DeathMessageClass = class'KillCelebrationsDeathMessage';
+
+    G = Spawn(class'KillCelebrationsRules');
+    G.bDistance = bDistance;
+    G.bHeadshotCount = bHeadshotCount;
+    G.bAwards = bAwards;
+    G.bRocketman = bRocketman;
+    G.bNiceCombo = bNiceCombo;
+    G.NiceComboSpeed = NiceComboSpeed;
+    G.bWorthIt = bWorthIt;
+    G.bSmooch = bSmooch;
+    G.bOverkill = bOverkill;
+    G.OverkillAmount = OverkillAmount;
+    G.bGibbed = bGibbed;
+    if ( Level.Game.GameRulesModifiers == None )
+        Level.Game.GameRulesModifiers = G;
+    else
+        Level.Game.GameRulesModifiers.AddGameRules(G);
+}
+
+static function FillPlayInfo(PlayInfo PlayInfo)
+{
+    Super.FillPlayInfo(PlayInfo);
+    PlayInfo.AddSetting(default.RulesGroup, "bDistance", default.DistanceText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bHeadshotCount", default.HeadshotCountText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bAwards", default.AwardsText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bRocketman", default.RocketmanText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bNiceCombo", default.NiceComboText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "NiceComboSpeed", default.NiceComboSpeedText, 0, 1, "Text", "4;0:9999");
+    PlayInfo.AddSetting(default.RulesGroup, "bWorthIt", default.WorthItText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bSmooch", default.SmoochText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bOverkill", default.OverkillText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "OverkillAmount", default.OverkillAmountText, 0, 1, "Text", "3;1:999");
+    PlayInfo.AddSetting(default.RulesGroup, "bGibbed", default.GibbedText, 0, 1, "Check");
+}
+
+static event string GetDescriptionText(string PropName)
+{
+    switch ( PropName )
+    {
+        case "bDistance":       return default.DistanceDesc;
+        case "bHeadshotCount":  return default.HeadshotCountDesc;
+        case "bAwards":         return default.AwardsDesc;
+        case "bRocketman":      return default.RocketmanDesc;
+        case "bNiceCombo":      return default.NiceComboDesc;
+        case "NiceComboSpeed":  return default.NiceComboSpeedDesc;
+        case "bWorthIt":        return default.WorthItDesc;
+        case "bSmooch":         return default.SmoochDesc;
+        case "bOverkill":       return default.OverkillDesc;
+        case "OverkillAmount":  return default.OverkillAmountDesc;
+        case "bGibbed":         return default.GibbedDesc;
+    }
+    return Super.GetDescriptionText(PropName);
+}
+
+defaultproperties
+{
+    bDistance=True
+    bHeadshotCount=True
+    bAwards=True
+    bRocketman=True
+    bNiceCombo=True
+    NiceComboSpeed=790
+    bWorthIt=True
+    bSmooch=True
+    bOverkill=True
+    OverkillAmount=100
+    bGibbed=True
+    DistanceText="Kill Distances"
+    DistanceDesc="Adds how far away your victim or killer was to the 'You killed' and 'You were killed by' messages."
+    HeadshotCountText="Headshot Count"
+    HeadshotCountDesc="Adds your headshot kill total for the match to 'Head Shot!!' from the second one on."
+    AwardsText="Award Messages"
+    AwardsDesc="Shows 'Head Hunter!', 'Flak Monkey!' and the like where killing spree messages go when you earn them, plus some new ones for other weapons."
+    RocketmanText="Rocketman Kills"
+    RocketmanDesc="'Rocketman!' for killing an enemy with a rocket while they're in the air. They must be too high for a rocket hitting the floor below them to have reached them (about 3.4m), so it takes a direct hit or a wall beside them."
+    NiceComboText="Nice Combo Kills"
+    NiceComboDesc="'Nice combo!' for a shock combo kill while you're in the air and moving fast."
+    NiceComboSpeedText="Nice Combo Speed"
+    NiceComboSpeedDesc="How fast you must be moving, in any direction, for 'Nice combo!'. Running is 440."
+    WorthItText="Worth It Kills"
+    WorthItDesc="'Worth it!' for a shock combo that kills an enemy and you too."
+    SmoochText="Smooch Kills"
+    SmoochDesc="'Smooch!' for killing an enemy from 1m or closer, with anything."
+    OverkillText="Overkill Kills"
+    OverkillDesc="'Overkill!' for killing an enemy with a hit that did far more damage than it took."
+    OverkillAmountText="Overkill Damage"
+    OverkillAmountDesc="How much damage past what it took the killing hit must do for 'Overkill!'."
+    GibbedText="Gibbed Kills"
+    GibbedDesc="'Gibbed!' for killing an enemy with a hit that blows them apart."
+    GroupName="KillCelebrations"
+    FriendlyName="Kill Celebrations"
+    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Nice combo!', 'Smooch!', 'Overkill!', 'Gibbed!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
+    bAddToServerPackages=True
+}

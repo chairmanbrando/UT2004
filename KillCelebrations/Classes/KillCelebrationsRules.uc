@@ -1,0 +1,462 @@
+//==============================================================================
+//  Measures each kill, killer's pawn to victim's, as the victim dies
+//  (ScoreKill comes before the victim's controller lets go of its pawn), and
+//  sends the "You killed" line with it to the killer, and the "You were
+//  killed by" line (KillDistanceVictimMessage) to the victim: switch 1 + whole
+//  meters. Spectators viewing either get theirs.
+//  A killer who has died since firing (their rocket landed after they died)
+//  has no pawn to measure from: dying unpossesses it, though the kill is still
+//  theirs through the projectile's InstigatorController. So every death's
+//  spot is noted here (Deaths), and such a kill is measured from where the
+//  killer died, which is close to where they fired from.
+//  Meters are UnitsPerMeter units: a player's collision is 88 tall, 1.68m,
+//  and running speed (440) is 8.4 m/s. Without bDistance, kills are still
+//  measured (for Smooch), but the lines aren't sent.
+//
+//  Rocketman (bRocketman): an enemy killed by a rocket while in the air, with
+//  their middle more than the rocket's DamageRadius above the floor, gets the
+//  killer RocketmanMessage, as a sniper headshot gets SpecialKillMessage. That
+//  high, a floor shot below them couldn't have reached them (HurtRadius only
+//  hurts what's centred within DamageRadius of the blast), so the rocket hit
+//  them directly or something beside them, which both count.
+//  NetDamage runs within the victim's TakeDamage, before its knockback (their
+//  Physics is still their own) and before they die; it finds the exploding
+//  rocket (bHurtEntry, set only within Projectile.HurtRadius) for its
+//  DamageRadius, and traces down from the victim that far. A qualifying hit is
+//  noted (RocketmanPawn, RocketmanTime), and ScoreKill, run within the same
+//  TakeDamage if it killed, checks it.
+//
+//  Smooch (bSmooch): an enemy killed from SmoochMeters or closer (as measured
+//  for the message, so rounded), by anything, gets both SmoochMessage.
+//
+//  Overkill (bOverkill): an enemy killed by a hit that took them OverkillAmount
+//  or more below zero health gets the killer OverkillMessage. Pawn.Died keeps
+//  negative health, so it's still there in ScoreKill.
+//  Gibbed (bGibbed): an enemy whose killing hit blew them apart (WasGibbed)
+//  gets the killer GibbedMessage. Not for players killed in vehicles.
+//
+//  Headshot count (bHeadshotCount): a headshot kill (the damage type noted by NetDamage, as for
+//  Rocketman) gets the killer HeadshotCountMessage with their headshot total,
+//  which stock counts (headcount: the headshot damage type's ScoreKill, run
+//  before this one), from the second on.
+//
+//  Awards (bAwards): stock's Flak Monkey, Combo Whore, Head Hunter and Road
+//  Rampage, which it only announces, get the killer AwardMessage when their
+//  count reaches the award's (CheckAwards), once a match (AwardsShown). So do
+//  AwardKills enemy kills by each of AwardTypes, counted here.
+//
+//  Nice combo (bNiceCombo): an enemy killed by a shock combo (noted by
+//  NetDamage, as for Rocketman) while the killer was falling (jumping, dodging
+//  or launched) at NiceComboSpeed or more, in any direction, gets the killer
+//  NiceComboMessage. The combo is instant, so ScoreKill sees the killer as
+//  they were when they fired.
+//  Worth it (bWorthIt): if the combo killed its maker too, they get "Worth
+//  it!" (NiceComboMessage switch 1) instead, however fast they were. The blast
+//  can reach the killer before or after their victim, so combo kills are held
+//  (ComboKills) until the tick after, and sent then.
+//==============================================================================
+
+class KillCelebrationsRules extends GameRules;
+
+struct Death
+{
+    var Controller C;
+    var vector Spot;
+};
+
+var array<Death> Deaths;
+var float UnitsPerMeter;
+
+var bool bDistance;
+var bool bHeadshotCount;
+var bool bAwards;
+
+struct Awarded
+{
+    var PlayerReplicationInfo PRI;
+    var int Bits;               // 1 << AwardMessage switch, for each shown
+    var int Kills[5];           // enemy kills by each of AwardTypes
+};
+
+var array<Awarded> AwardsShown;
+var class<DamageType> AwardTypes[5];    // AwardMessage switch 4 on, as counted here
+var int AwardKills;                     // how many of one for its award
+var Pawn LastHitPawn;                   // the last hit, its damage type, and when
+var class<DamageType> LastHitType;
+var float LastHitTime;
+var bool bRocketman;
+var bool bSmooch;
+var int SmoochMeters;
+var Pawn RocketmanPawn;         // the last qualifying rocket hit, and when
+var float RocketmanTime;
+var bool bOverkill;
+var int OverkillAmount;
+var bool bGibbed;
+var Pawn HeadshotPawn;          // the last headshot hit, and when
+var float HeadshotTime;
+var bool bNiceCombo;
+var int NiceComboSpeed;
+var bool bWorthIt;
+var Pawn ComboPawn;             // the last shock combo hit, and when
+var float ComboTime;
+
+struct ComboKill
+{
+    var Controller Killer;
+    var bool bNice;
+};
+
+var array<ComboKill> ComboKills;        // this tick's combo kills of enemies,
+var array<Controller> ComboSuicides;    // and players killed by their own combo
+var float ComboNoteTime;
+
+function int NetDamage(int OriginalDamage, int Damage, Pawn Injured, Pawn InstigatedBy, vector HitLocation, out vector Momentum, class<DamageType> DamageType)
+{
+    LastHitPawn = Injured;
+    LastHitType = DamageType;
+    LastHitTime = Level.TimeSeconds;
+    // headshot damage types sever the head (the Lightning Gun's, the Sniper Rifle's)
+    if ( Injured != None && DamageType != None && DamageType.default.bSpecial && DamageType.default.bAlwaysSevers )
+    {
+        HeadshotPawn = Injured;
+        HeadshotTime = Level.TimeSeconds;
+    }
+    if ( (bNiceCombo || bWorthIt) && Injured != None && ClassIsChildOf(DamageType, class'DamTypeShockCombo') )
+    {
+        ComboPawn = Injured;
+        ComboTime = Level.TimeSeconds;
+    }
+    if ( bRocketman && Injured != None && Vehicle(Injured) == None && Injured.Physics == PHYS_Falling
+        && ClassIsChildOf(DamageType, class'DamTypeRocket') && IsAboveBlastReach(Injured) )
+    {
+        RocketmanPawn = Injured;
+        RocketmanTime = Level.TimeSeconds;
+    }
+    return Super.NetDamage(OriginalDamage, Damage, Injured, InstigatedBy, HitLocation, Momentum, DamageType);
+}
+
+// P's middle is more than the exploding rocket's DamageRadius above the floor;
+// false if no exploding rocket is found
+function bool IsAboveBlastReach(Pawn P)
+{
+    local RocketProj R;
+    local vector HitLocation, HitNormal;
+
+    foreach DynamicActors(class'RocketProj', R)
+        if ( R.bHurtEntry )
+            return ( Trace(HitLocation, HitNormal, P.Location - vect(0,0,1) * R.DamageRadius, P.Location, false) == None );
+    return false;
+}
+
+// P's killing hit blew them apart: severed at the spine, which
+// xPawn.ProcessHitFX turns into a full gib, or a damage type that always gibs.
+// xPawn.PlayHit records the hit (DoDamageFX), gib roll included, before the
+// pawn dies, but a full gib can add a severed thigh or two after it, so every
+// entry is checked: only a killing hit severs anything, so a severed spine in
+// any of them is this death's.
+function bool WasGibbed(xPawn P)
+{
+    local int i;
+
+    i = (P.HitFxTicker + ArrayCount(P.HitFx) - 1) % ArrayCount(P.HitFx);
+    if ( P.HitFx[i].damtype != None && P.HitFx[i].damtype.default.bAlwaysGibs )
+        return true;
+    for ( i = 0; i < ArrayCount(P.HitFx); i++ )
+        if ( P.HitFx[i].bSever && (P.HitFx[i].Bone == 'spine' || P.HitFx[i].Bone == 'None') )
+            return true;
+    return false;
+}
+
+// Killed died of the qualifying rocket hit just noted, from an enemy
+function bool IsRocketman(Controller Killer, Controller Killed)
+{
+    return ( bRocketman && RocketmanPawn != None && RocketmanPawn == Killed.Pawn && RocketmanTime == Level.TimeSeconds
+        && IsEnemyKill(Killer, Killed) );
+}
+
+// Killed died of the shock combo hit just noted
+function bool IsComboDeath(Controller Killed)
+{
+    return ( ComboPawn != None && ComboPawn == Killed.Pawn && ComboTime == Level.TimeSeconds );
+}
+
+// Killer is in the air and moving fast, in any direction
+function bool IsNiceComboSpeed(Controller Killer)
+{
+    return ( bNiceCombo && xPawn(Killer.Pawn) != None && Killer.Pawn.Physics == PHYS_Falling
+        && VSize(Killer.Pawn.Velocity) >= NiceComboSpeed );
+}
+
+// one blast hurts everyone in range in no set order, so whether the killer
+// died of it too is only known once it's done: held until a later tick
+function NoteComboKill(Controller Killer, bool bNice)
+{
+    local int i;
+
+    i = ComboKills.Length;
+    ComboKills.Length = i + 1;
+    ComboKills[i].Killer = Killer;
+    ComboKills[i].bNice = bNice;
+    ComboNoteTime = Level.TimeSeconds;
+}
+
+function NoteComboSuicide(Controller C)
+{
+    ComboSuicides[ComboSuicides.Length] = C;
+    ComboNoteTime = Level.TimeSeconds;
+}
+
+function bool IsComboSuicide(Controller C)
+{
+    local int i;
+
+    for ( i = 0; i < ComboSuicides.Length; i++ )
+        if ( ComboSuicides[i] == C )
+            return true;
+    return false;
+}
+
+function Tick(float DeltaTime)
+{
+    local int i, MsgSwitch;
+    local Controller C;
+    local PlayerController PC;
+
+    if ( ComboNoteTime == Level.TimeSeconds || (ComboKills.Length == 0 && ComboSuicides.Length == 0) )
+        return;
+    for ( i = 0; i < ComboKills.Length; i++ )
+    {
+        if ( ComboKills[i].Killer == None )
+            continue;
+        if ( bWorthIt && IsComboSuicide(ComboKills[i].Killer) )
+            MsgSwitch = 1;
+        else if ( ComboKills[i].bNice )
+            MsgSwitch = 0;
+        else
+            continue;
+        for ( C = Level.ControllerList; C != None; C = C.NextController )
+        {
+            PC = PlayerController(C);
+            if ( PC != None && (PC == ComboKills[i].Killer || IsWatching(PC, ComboKills[i].Killer)) )
+                PC.ReceiveLocalizedMessage(class'NiceComboMessage', MsgSwitch, ComboKills[i].Killer.PlayerReplicationInfo);
+        }
+    }
+    ComboKills.Length = 0;
+    ComboSuicides.Length = 0;
+}
+
+function bool IsEnemyKill(Controller Killer, Controller Killed)
+{
+    return ( Killed.PlayerReplicationInfo.Team == None || Killed.PlayerReplicationInfo.Team != Killer.PlayerReplicationInfo.Team );
+}
+// where C last died; false if never
+function bool FindDeath(Controller C, out vector Spot)
+{
+    local int i;
+
+    for ( i = 0; i < Deaths.Length; i++ )
+        if ( Deaths[i].C == C )
+        {
+            Spot = Deaths[i].Spot;
+            return true;
+        }
+    return false;
+}
+
+function NoteDeath(Controller C, vector Spot)
+{
+    local int i;
+
+    for ( i = Deaths.Length - 1; i >= 0; i-- )
+        if ( Deaths[i].C == None )
+            Deaths.Remove(i, 1);
+    for ( i = 0; i < Deaths.Length; i++ )
+        if ( Deaths[i].C == C )
+            break;
+    if ( i == Deaths.Length )
+    {
+        Deaths.Length = i + 1;
+        Deaths[i].C = C;
+    }
+    Deaths[i].Spot = Spot;
+}
+
+// shows Killer any award their counts have just reached. Stock's four it
+// counts itself, in the damage type's ScoreKill, before this one; the rest
+// (AwardTypes) are counted here, by the killing hit's damage type as noted
+// by NetDamage. The instagib beam is a shock beam but isn't counted as one.
+function CheckAwards(Controller Killer, Controller Killed)
+{
+    local TeamPlayerReplicationInfo TPRI;
+    local int i, j;
+
+    i = FindAwarded(Killer.PlayerReplicationInfo);
+    if ( Killed != None && Killed.Pawn != None && LastHitPawn == Killed.Pawn && LastHitTime == Level.TimeSeconds
+        && LastHitType != None && IsEnemyKill(Killer, Killed) && !ClassIsChildOf(LastHitType, class'DamTypeSuperShockBeam') )
+        for ( j = 0; j < ArrayCount(AwardTypes); j++ )
+            if ( ClassIsChildOf(LastHitType, AwardTypes[j]) )
+            {
+                AwardsShown[i].Kills[j]++;
+                if ( AwardsShown[i].Kills[j] >= AwardKills )
+                    ShowAward(Killer, i, 4 + j);
+            }
+
+    TPRI = TeamPlayerReplicationInfo(Killer.PlayerReplicationInfo);
+    if ( TPRI == None )
+        return;
+    if ( TPRI.flakcount >= 15 )
+        ShowAward(Killer, i, 0);
+    if ( TPRI.combocount >= 15 )
+        ShowAward(Killer, i, 1);
+    if ( TPRI.headcount >= 15 )
+        ShowAward(Killer, i, 2);
+    if ( TPRI.ranovercount >= 10 )
+        ShowAward(Killer, i, 3);
+}
+
+// PRI's entry in AwardsShown, added if new
+function int FindAwarded(PlayerReplicationInfo PRI)
+{
+    local int i;
+
+    for ( i = AwardsShown.Length - 1; i >= 0; i-- )
+        if ( AwardsShown[i].PRI == None )
+            AwardsShown.Remove(i, 1);
+    for ( i = 0; i < AwardsShown.Length; i++ )
+        if ( AwardsShown[i].PRI == PRI )
+            return i;
+    AwardsShown.Length = i + 1;
+    AwardsShown[i].PRI = PRI;
+    return i;
+}
+
+// once per player per match; i is Killer's AwardsShown entry
+function ShowAward(Controller Killer, int i, int Award)
+{
+    local Controller C;
+    local PlayerController PC;
+
+    if ( (AwardsShown[i].Bits & (1 << Award)) != 0 )
+        return;
+    AwardsShown[i].Bits = AwardsShown[i].Bits | (1 << Award);
+
+    for ( C = Level.ControllerList; C != None; C = C.NextController )
+    {
+        PC = PlayerController(C);
+        if ( PC != None && (PC == Killer || IsWatching(PC, Killer)) )
+            PC.ReceiveLocalizedMessage(class'AwardMessage', Award, Killer.PlayerReplicationInfo);
+    }
+}
+
+// PC is a spectator viewing C's pawn
+function bool IsWatching(PlayerController PC, Controller C)
+{
+    return ( PC.PlayerReplicationInfo != None && PC.PlayerReplicationInfo.bOnlySpectator
+        && Pawn(PC.ViewTarget) != None && Pawn(PC.ViewTarget).PlayerReplicationInfo == C.PlayerReplicationInfo );
+}
+
+function ScoreKill(Controller Killer, Controller Killed)
+{
+    local Controller C;
+    local PlayerController PC;
+    local vector From;
+    local bool bMeasured, bRocketKill, bSmoochKill, bOverkillKill, bGibbedKill;
+    local int Headshots;
+    local int Meters;
+
+    if ( Killer != None && Killed != None && Killer != Killed && Killed.Pawn != None
+        && Killer.PlayerReplicationInfo != None && Killed.PlayerReplicationInfo != None )
+    {
+        if ( Killer.Pawn != None )
+        {
+            From = Killer.Pawn.Location;
+            bMeasured = true;
+        }
+        else
+            bMeasured = FindDeath(Killer, From);
+        bRocketKill = IsRocketman(Killer, Killed);
+        if ( IsComboDeath(Killed) && IsEnemyKill(Killer, Killed) )
+            NoteComboKill(Killer, IsNiceComboSpeed(Killer));
+        if ( IsEnemyKill(Killer, Killed) && xPawn(Killed.Pawn) != None )
+        {
+            bOverkillKill = ( bOverkill && -Killed.Pawn.Health >= OverkillAmount );
+            bGibbedKill = ( bGibbed && WasGibbed(xPawn(Killed.Pawn)) );
+        }
+        if ( bHeadshotCount && HeadshotPawn != None && HeadshotPawn == Killed.Pawn && HeadshotTime == Level.TimeSeconds
+            && TeamPlayerReplicationInfo(Killer.PlayerReplicationInfo) != None )
+            Headshots = TeamPlayerReplicationInfo(Killer.PlayerReplicationInfo).headcount;
+    }
+    else if ( Killer != None && Killer == Killed && Killed.Pawn != None && IsComboDeath(Killed) )
+        NoteComboSuicide(Killed);
+    RocketmanPawn = None;
+    HeadshotPawn = None;
+    ComboPawn = None;
+
+    if ( bMeasured || bRocketKill || bOverkillKill || bGibbedKill || Headshots >= 2 )
+    {
+        if ( bMeasured )
+        {
+            Meters = Round(VSize(From - Killed.Pawn.Location) / UnitsPerMeter);
+            bSmoochKill = ( bSmooch && Meters <= SmoochMeters && IsEnemyKill(Killer, Killed) );
+        }
+        for ( C = Level.ControllerList; C != None; C = C.NextController )
+        {
+            PC = PlayerController(C);
+            if ( PC == None )
+                continue;
+            if ( PC == Killer || IsWatching(PC, Killer) )
+            {
+                if ( bMeasured && bDistance )
+                    PC.ReceiveLocalizedMessage(class'KillDistanceMessage', Meters + 1, Killer.PlayerReplicationInfo, Killed.PlayerReplicationInfo);
+                if ( bRocketKill )
+                    PC.ReceiveLocalizedMessage(class'RocketmanMessage', 0, Killer.PlayerReplicationInfo);
+                if ( bSmoochKill )
+                    PC.ReceiveLocalizedMessage(class'SmoochMessage', 0, Killer.PlayerReplicationInfo);
+                if ( bOverkillKill )
+                    PC.ReceiveLocalizedMessage(class'OverkillMessage', -Killed.Pawn.Health, Killer.PlayerReplicationInfo);
+                if ( bGibbedKill )
+                    PC.ReceiveLocalizedMessage(class'GibbedMessage', 0, Killer.PlayerReplicationInfo);
+                if ( Headshots >= 2 )
+                    PC.ReceiveLocalizedMessage(class'HeadshotCountMessage', Headshots, Killer.PlayerReplicationInfo);
+            }
+            else if ( bMeasured && (PC == Killed || IsWatching(PC, Killed)) )
+            {
+                if ( bDistance )
+                    PC.ReceiveLocalizedMessage(class'KillDistanceVictimMessage', Meters + 1, Killer.PlayerReplicationInfo);
+                if ( bSmoochKill )
+                    PC.ReceiveLocalizedMessage(class'SmoochMessage', 1, Killer.PlayerReplicationInfo);
+            }
+        }
+    }
+
+    if ( bAwards && Killer != None && Killer != Killed )
+        CheckAwards(Killer, Killed);
+
+    if ( Killed != None && Killed.Pawn != None )
+        NoteDeath(Killed, Killed.Pawn.Location);
+
+    Super.ScoreKill(Killer, Killed);
+}
+
+defaultproperties
+{
+    UnitsPerMeter=52.500000
+    bDistance=True
+    bHeadshotCount=True
+    bAwards=True
+    AwardTypes(0)=Class'XWeapons.DamTypeBioGlob'
+    AwardTypes(1)=Class'XWeapons.DamTypeShockBeam'
+    AwardTypes(2)=Class'XWeapons.DamTypeMinigunBullet'
+    AwardTypes(3)=Class'XWeapons.DamTypeRocket'
+    AwardTypes(4)=Class'XWeapons.DamTypeLinkShaft'
+    AwardKills=15
+    bRocketman=True
+    bSmooch=True
+    SmoochMeters=1
+    bOverkill=True
+    OverkillAmount=100
+    bGibbed=True
+    bNiceCombo=True
+    NiceComboSpeed=790
+    bWorthIt=True
+}

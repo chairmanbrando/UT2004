@@ -1,12 +1,10 @@
 //==============================================================================
-//  "You were killed by X!", and with switch 1 or more, " (Nm)" after it: N is
-//  the switch less 1 (KillDistanceRules). The distance goes at the end, after
-//  whatever the player's localization or ini makes of the line, as
-//  KillDistanceMessage's does. Unique, so the one with the distance replaces
-//  the plain one the death message shows first.
+//  "You killed X", and with switch 1 or more, " (Nm)" after it: N is the
+//  switch less 1 (KillCelebrationsRules). Unique, so the one with the distance
+//  replaces the plain one the death message shows first.
 //==============================================================================
 
-class KillDistanceVictimMessage extends xVictimMessage;
+class KillDistanceMessage extends xKillerMessagePlus;
 
 static function string GetString(
     optional int Switch,

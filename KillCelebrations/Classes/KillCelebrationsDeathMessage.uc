@@ -10,7 +10,7 @@
 //  option is copied over from xDeathMessage's each time.
 //==============================================================================
 
-class KillDistanceDeathMessage extends xDeathMessage;
+class KillCelebrationsDeathMessage extends xDeathMessage;
 
 static function ClientReceive(
     PlayerController P,
@@ -52,5 +52,5 @@ static function ConsoleLine(
 
 defaultproperties
 {
-    ChildMessage=Class'KillDistance.KillDistanceMessage'
+    ChildMessage=Class'KillCelebrations.KillDistanceMessage'
 }
