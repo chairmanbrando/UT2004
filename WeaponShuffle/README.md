@@ -29,6 +29,9 @@ The idea, if you're not just looking for variety, is to find a "better" setup fo
 **Shuffle Chance**\
 80 by default. The percent chance that each weapon base swaps its weapon with another's. Maps with a saved layout ignore it.
 
+**Skip Team Games**\
+On by default. Team games other than Team Deathmatch aren't shuffled since their maps are balanced between the two teams and a shuffle can easily hand one side the better weapons. CTF _can_ be made workable with shuffles by way of my [CTF Halftime](../CTFHalftime/) mutator, however.
+
 **Ammo Follows Weapons**\
 "Near Bases" by default. This option converts only ammo within Ammo Radius of its base. "All" converts every ammo pickup on the map, however far. "Off" leaves the ammo as the map has it.
 

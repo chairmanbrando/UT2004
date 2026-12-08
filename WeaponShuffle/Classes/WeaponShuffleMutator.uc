@@ -8,6 +8,10 @@
 //  - The map's saved layout (WeaponShuffleLayout, WeaponShuffle.ini) is used
 //    if there is one; otherwise each base, with ShuffleChance percent, swaps
 //    with another at random. Swapping keeps the map's set of weapons.
+//  - With bSkipTeamGames, team games other than Team Deathmatch (CTF, Double
+//    Domination, Bombing Run...) aren't shuffled at random, as their maps are
+//    balanced between the teams; a saved layout is still used, and the
+//    mutate commands still work.
 //  - A swap moves the pickups themselves, not new ones, so whatever other
 //    mutators put there stays, and relinks them: the base's pickup, the
 //    pickup's base, its bot marker (InventorySpot), and the base's event.
@@ -31,6 +35,7 @@ class WeaponShuffleMutator extends Mutator
     config;
 
 var config int ShuffleChance;
+var config bool bSkipTeamGames;
 var config int AmmoMode;        // 0 off, 1 near bases (AmmoRadius), 2 all
 var config float AmmoRadius;
 var float AmmoMaxRaise, AmmoRaiseStep;  // how far up a new ammo pickup is tried, and by how much each time
@@ -57,7 +62,7 @@ struct AmmoSpot
 };
 var array<AmmoSpot> AmmoSpots;
 
-var localized string ChanceDisplayText, ChanceDescText;
+var localized string ChanceDisplayText, ChanceDescText, SkipTeamGamesDisplayText, SkipTeamGamesDescText;
 var localized string AmmoModeDisplayText, AmmoModeDescText, AmmoModeOptions;
 var localized string AmmoRadiusDisplayText, AmmoRadiusDescText;
 var localized string ShuffledText, UnshuffledText, SavedText, SkipText, ClearedText, NoBasesText, UsageText;
@@ -73,10 +78,21 @@ function Tick(float DeltaTime)
             if ( AmmoMode > 0 )
                 FindAmmo();
             if ( !LoadLayout() )
-                Shuffle();
+            {
+                if ( IsSkippedGame() )
+                    log(self$": not shuffling"@GetURLMap()@"in"@Level.Game.Class$", a team game other than Team Deathmatch");
+                else
+                    Shuffle();
+            }
         }
     }
     Disable('Tick');
+}
+
+// a team game other than Team Deathmatch, with bSkipTeamGames
+function bool IsSkippedGame()
+{
+    return ( bSkipTeamGames && Level.Game.bTeamGame && !Level.Game.IsA('xTeamGame') );
 }
 
 // Every weapon base with an ordinary weapon and a pickup found for it
@@ -565,6 +581,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
 {
     Super.FillPlayInfo(PlayInfo);
     PlayInfo.AddSetting(default.RulesGroup, "ShuffleChance", default.ChanceDisplayText, 0, 1, "Text", "3;0:100");
+    PlayInfo.AddSetting(default.RulesGroup, "bSkipTeamGames", default.SkipTeamGamesDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "AmmoMode", default.AmmoModeDisplayText, 0, 2, "Select", default.AmmoModeOptions);
     PlayInfo.AddSetting(default.RulesGroup, "AmmoRadius", default.AmmoRadiusDisplayText, 0, 3, "Text", "5;0:10000");
 }
@@ -573,6 +590,8 @@ static event string GetDescriptionText(string PropName)
 {
     if ( PropName == "ShuffleChance" )
         return default.ChanceDescText;
+    if ( PropName == "bSkipTeamGames" )
+        return default.SkipTeamGamesDescText;
     if ( PropName == "AmmoMode" )
         return default.AmmoModeDescText;
     if ( PropName == "AmmoRadius" )
@@ -585,6 +604,9 @@ defaultproperties
     ShuffleChance=80
     ChanceDisplayText="Shuffle Chance"
     ChanceDescText="Percent chance that each weapon base swaps its weapon with another base's. Maps with a saved layout (mutate shuffle save) use it instead."
+    bSkipTeamGames=True
+    SkipTeamGamesDisplayText="Skip Team Games"
+    SkipTeamGamesDescText="Don't shuffle in team games other than Team Deathmatch, such as CTF, whose maps are balanced between the teams. Maps with a saved layout still use it."
     AmmoMode=1
     AmmoModeDisplayText="Ammo Follows Weapons"
     AmmoModeDescText="Each ammo pickup belongs to the nearest weapon base that started with its weapon, and becomes ammo for whatever weapon that base holds now. Near Bases: only ammo within Ammo Radius of that base. All: every ammo pickup, however far. Off: ammo stays as the map has it."

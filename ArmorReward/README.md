@@ -2,7 +2,7 @@
 
 Armor remaining on your pathetic corpse is thrown from your body like Sonic the Hedgehog rings. These new baby shield pickups hang around for a bit and then disappear similar to a dropped weapon.
 
-Unlike [Adrenaline Reward](../AdrenalineReward/README.md), most kills will not drop stuff, so it's comparatively far less of a Sonic situation. The biggest factor is simply that most opponents won't be armored; adrenaline is much easier to come by than armor. But for those whomst are armored, how healthy they are overall affects the likelihood that armor ends up dropping from them.
+Unlike [Adrenaline Reward](../AdrenalineReward/), most kills will not drop stuff, so it's comparatively far less of a Sonic situation. The biggest factor is simply that most opponents won't be armored; adrenaline is much easier to come by than armor. But for those whomst are armored, how healthy they are overall affects the likelihood that armor ends up dropping from them.
 
 - Kills of armored healthy players will probably have that armor fully drain before they die, dropping no armor shards.
 - Kills on players on low health, however, have a chance to reach zero health with some armor left. The bigger the disparity between health and armor, the fewer hits they can survive. Fewer hits taken means less damage to armor and a better chance of still having some on death.
