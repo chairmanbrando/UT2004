@@ -16,6 +16,7 @@ static function string GetString(
     optional Object OptionalObject
     )
 {
+    local string S;
 
     S = Super.GetString(Switch, RelatedPRI_1, RelatedPRI_2, OptionalObject);
     if ( InStr(S, "%d") >= 0 )

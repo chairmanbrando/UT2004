@@ -61,6 +61,11 @@
 //  it!" (NiceComboMessage switch 1) instead, however fast they were. The blast
 //  can reach the killer before or after their victim, so combo kills are held
 //  (ComboKills) until the tick after, and sent then.
+//
+//  Revenge (bRevenge): killing the enemy who last killed you, within
+//  RevengeSeconds of that death, gets the killer RevengeMessage. Each enemy
+//  kill notes the victim's killer and when (Killers); a revenge uses the note
+//  up, so the same death can't be avenged twice.
 //==============================================================================
 
 class KillCelebrationsRules extends GameRules;
@@ -114,6 +119,18 @@ struct ComboKill
     var Controller Killer;
     var bool bNice;
 };
+
+var bool bRevenge;
+var float RevengeSeconds;
+
+struct KillerNote
+{
+    var Controller Victim;
+    var Controller Killer;
+    var float Time;
+};
+
+var array<KillerNote> Killers;            // each player's last enemy killer, and when
 
 var array<ComboKill> ComboKills;        // this tick's combo kills of enemies,
 var array<Controller> ComboSuicides;    // and players killed by their own combo
@@ -258,6 +275,43 @@ function bool IsEnemyKill(Controller Killer, Controller Killed)
 {
     return ( Killed.PlayerReplicationInfo.Team == None || Killed.PlayerReplicationInfo.Team != Killer.PlayerReplicationInfo.Team );
 }
+// Killed last killed Killer, within RevengeSeconds; uses that note up
+function bool IsRevenge(Controller Killer, Controller Killed)
+{
+    local int i;
+
+    for ( i = 0; i < Killers.Length; i++ )
+        if ( Killers[i].Victim == Killer )
+        {
+            if ( Killers[i].Killer == Killed && Level.TimeSeconds - Killers[i].Time <= RevengeSeconds )
+            {
+                Killers.Remove(i, 1);
+                return true;
+            }
+            return false;
+        }
+    return false;
+}
+
+function NoteKiller(Controller Victim, Controller Killer)
+{
+    local int i;
+
+    for ( i = Killers.Length - 1; i >= 0; i-- )
+        if ( Killers[i].Victim == None || Killers[i].Killer == None )
+            Killers.Remove(i, 1);
+    for ( i = 0; i < Killers.Length; i++ )
+        if ( Killers[i].Victim == Victim )
+            break;
+    if ( i == Killers.Length )
+    {
+        Killers.Length = i + 1;
+        Killers[i].Victim = Victim;
+    }
+    Killers[i].Killer = Killer;
+    Killers[i].Time = Level.TimeSeconds;
+}
+
 // where C last died; false if never
 function bool FindDeath(Controller C, out vector Spot)
 {
@@ -410,7 +464,7 @@ function ScoreKill(Controller Killer, Controller Killed)
     local Controller C;
     local PlayerController PC;
     local vector From;
-    local bool bMeasured, bRocketKill, bSmoochKill, bOverkillKill, bGibbedKill, bHumiliationKill;
+    local bool bMeasured, bRocketKill, bSmoochKill, bOverkillKill, bGibbedKill, bHumiliationKill, bRevengeKill;
     local int Headshots;
     local int Meters;
 
@@ -434,6 +488,11 @@ function ScoreKill(Controller Killer, Controller Killed)
             bOverkillKill = ( bOverkill && -Killed.Pawn.Health >= OverkillAmount );
             bGibbedKill = ( bGibbed && WasGibbed(xPawn(Killed.Pawn)) );
         }
+        if ( bRevenge && IsEnemyKill(Killer, Killed) )
+        {
+            bRevengeKill = IsRevenge(Killer, Killed);
+            NoteKiller(Killed, Killer);
+        }
         if ( bHeadshotCount && HeadshotPawn != None && HeadshotPawn == Killed.Pawn && HeadshotTime == Level.TimeSeconds
             && TeamPlayerReplicationInfo(Killer.PlayerReplicationInfo) != None )
             Headshots = TeamPlayerReplicationInfo(Killer.PlayerReplicationInfo).headcount;
@@ -444,7 +503,7 @@ function ScoreKill(Controller Killer, Controller Killed)
     HeadshotPawn = None;
     ComboPawn = None;
 
-    if ( bMeasured || bRocketKill || bHumiliationKill || bOverkillKill || bGibbedKill || Headshots >= 2 )
+    if ( bMeasured || bRocketKill || bHumiliationKill || bOverkillKill || bGibbedKill || bRevengeKill || Headshots >= 2 )
     {
         if ( bMeasured )
         {
@@ -470,6 +529,8 @@ function ScoreKill(Controller Killer, Controller Killed)
                     PC.ReceiveLocalizedMessage(class'OverkillMessage', -Killed.Pawn.Health, Killer.PlayerReplicationInfo);
                 if ( bGibbedKill )
                     PC.ReceiveLocalizedMessage(class'GibbedMessage', 0, Killer.PlayerReplicationInfo);
+                if ( bRevengeKill )
+                    PC.ReceiveLocalizedMessage(class'RevengeMessage', 0, Killer.PlayerReplicationInfo);
                 if ( Headshots >= 2 )
                     PC.ReceiveLocalizedMessage(class'HeadshotCountMessage', Headshots, Killer.PlayerReplicationInfo);
             }
@@ -518,4 +579,6 @@ defaultproperties
     bNiceCombo=True
     NiceComboSpeed=790
     bWorthIt=True
+    bRevenge=True
+    RevengeSeconds=15.000000
 }

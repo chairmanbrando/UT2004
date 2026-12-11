@@ -42,6 +42,10 @@ These are separate despite feeling similar in nature because it turns out gibbin
 
 Shock combos and some other things always gib.
 
+## Revenge!
+
+Kill the enemy who last killed you within 15 seconds of your death and you get an orange **Revenge!** message. The time limit is a setting.
+
 ## Headshot Count
 
 Your headshot kills for the match get counted on the usual "Head Shot!!" message from the second one on: "Head Shot!! (2)", "Head Shot!! (3)", and so on.
@@ -118,6 +122,9 @@ OverkillString="Overkill!"
 
 [GibbedMessage]
 GibbedString="Giblets!"
+
+[RevengeMessage]
+RevengeString="Revenge!"
 
 [SpreeBombMessage]
 SelfBombString="%n-Bomb!"

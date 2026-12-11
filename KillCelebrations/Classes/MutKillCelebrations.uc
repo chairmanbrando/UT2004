@@ -27,6 +27,8 @@
 //    OverkillAmount or more past what it took (OverkillMessage).
 //  - Gibbed (bGibbed): "Gibbed!" in red for a killing hit that blew the
 //    enemy apart (GibbedMessage).
+//  - Revenge (bRevenge): "Revenge!" in orange for killing the enemy who last
+//    killed you, within RevengeSeconds of that death (RevengeMessage).
 //  - Awards (bAwards): stock's announced-only Flak Monkey, Combo Whore, Head
 //    Hunter and Road Rampage shown where spree messages go (AwardMessage).
 //  - Multi-kill count (bMultiKillCount): "H O L Y  S H I T ! (9)", the top
@@ -51,12 +53,15 @@ var config bool bSmooch;
 var config bool bOverkill;
 var config int OverkillAmount;
 var config bool bGibbed;
+var config bool bRevenge;
+var config int RevengeSeconds;
 
 var localized string MultiKillCountText, MultiKillCountDesc;
 var localized string DistanceText, DistanceDesc, HeadshotCountText, HeadshotCountDesc, AwardsText, AwardsDesc;
 var localized string HumiliationText, HumiliationDesc, BombsText, BombsDesc;
 var localized string RocketmanText, RocketmanDesc, NiceComboText, NiceComboDesc, NiceComboSpeedText, NiceComboSpeedDesc, WorthItText, WorthItDesc, SmoochText, SmoochDesc;
 var localized string OverkillText, OverkillDesc, OverkillAmountText, OverkillAmountDesc, GibbedText, GibbedDesc;
+var localized string RevengeText, RevengeDesc, RevengeSecondsText, RevengeSecondsDesc;
 
 function PostBeginPlay()
 {
@@ -85,6 +90,8 @@ function PostBeginPlay()
     G.bOverkill = bOverkill;
     G.OverkillAmount = OverkillAmount;
     G.bGibbed = bGibbed;
+    G.bRevenge = bRevenge;
+    G.RevengeSeconds = RevengeSeconds;
     if ( Level.Game.GameRulesModifiers == None )
         Level.Game.GameRulesModifiers = G;
     else
@@ -108,6 +115,8 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "bOverkill", default.OverkillText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "OverkillAmount", default.OverkillAmountText, 0, 1, "Text", "3;1:999");
     PlayInfo.AddSetting(default.RulesGroup, "bGibbed", default.GibbedText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bRevenge", default.RevengeText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "RevengeSeconds", default.RevengeSecondsText, 0, 1, "Text", "3;1:999");
 }
 
 static event string GetDescriptionText(string PropName)
@@ -128,6 +137,8 @@ static event string GetDescriptionText(string PropName)
         case "bOverkill":       return default.OverkillDesc;
         case "OverkillAmount":  return default.OverkillAmountDesc;
         case "bGibbed":         return default.GibbedDesc;
+        case "bRevenge":        return default.RevengeDesc;
+        case "RevengeSeconds":  return default.RevengeSecondsDesc;
     }
     return Super.GetDescriptionText(PropName);
 }
@@ -148,6 +159,8 @@ defaultproperties
     bOverkill=True
     OverkillAmount=100
     bGibbed=True
+    bRevenge=True
+    RevengeSeconds=15
     MultiKillCountText="Holy Shit Count"
     MultiKillCountDesc="Adds your multi-kill's kill count to 'Holy Shit!' (or 'Ludicrous!' without mature language)."
     DistanceText="Kill Distances"
@@ -176,8 +189,12 @@ defaultproperties
     OverkillAmountDesc="How much damage past what it took the killing hit must do for 'Overkill!'."
     GibbedText="Gibbed Kills"
     GibbedDesc="'Gibbed!' for killing an enemy with a hit that blows them apart."
+    RevengeText="Revenge Kills"
+    RevengeDesc="'Revenge!' for killing the enemy who last killed you, soon after they did."
+    RevengeSecondsText="Revenge Time"
+    RevengeSecondsDesc="How many seconds after your death you have to kill your killer for 'Revenge!'."
     GroupName="KillCelebrations"
     FriendlyName="Kill Celebrations"
-    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Nice combo!', 'Humiliation!', 'Smooch!', 'Overkill!', 'Gibbed!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
+    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Nice combo!', 'Humiliation!', 'Smooch!', 'Overkill!', 'Gibbed!', 'Revenge!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
     bAddToServerPackages=True
 }
