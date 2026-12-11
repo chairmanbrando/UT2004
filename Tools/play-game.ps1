@@ -10,7 +10,7 @@
 #   play ctf                 random CTF map
 #   play dm rank             random DM map with "rank" in its name
 #   play dm wip              maps with "WIP" in their names, which are skipped
-#                            unless the filter has "wip" in it
+#                            unless the filter has "wip" in it (same for "TEST")
 #   play ctf face ?NumBots=8?Difficulty=5   extra URL options (see RandomDM.ps1)
 #   play tdm ?Mutator=UT2026.UT2026Mutator  your own mutator list instead
 #   play idm                 DM with instagib added (also itdm, ivctf, ibr,
@@ -71,8 +71,11 @@ if (Get-Process UT2004 -ErrorAction SilentlyContinue) {
 
 $Maps = @(Get-ChildItem (Join-Path $Root 'Maps') -Filter "$Prefix-*.ut2")
 if ($Filter) { $Maps = @($Maps | Where-Object { $_.BaseName -like "*$Filter*" }) }
-# works in progress (WIP in the name, in capitals) only when the filter asks for them
-if ($Filter -notmatch '(?i)WIP') { $Maps = @($Maps | Where-Object { $_.BaseName -cnotmatch 'WIP' }) }
+# works in progress and test maps (WIP or TEST in the name, in capitals) only
+# when the filter asks for them
+foreach ($Skip in 'WIP', 'TEST') {
+    if ($Filter -notmatch "(?i)$Skip") { $Maps = @($Maps | Where-Object { $_.BaseName -cnotmatch $Skip }) }
+}
 if ($Maps.Count -eq 0) {
     $What = "$Prefix-*"
     if ($Filter) { $What += " matching '$Filter'" }

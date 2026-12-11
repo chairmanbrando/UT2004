@@ -37,7 +37,9 @@ $Mutators = @(
 
 $Root = Split-Path $PSScriptRoot -Parent
 $System = Join-Path $Root "System"
-$Map = Get-ChildItem (Join-Path $Root "Maps") -Filter "DM-*.ut2" | Get-Random
+# not works in progress or test maps (WIP or TEST in the name, in capitals)
+$Map = Get-ChildItem (Join-Path $Root "Maps") -Filter "DM-*.ut2" |
+    Where-Object { $_.BaseName -cnotmatch 'WIP|TEST' } | Get-Random
 $Url = "$($Map.BaseName)?Game=$Game"
 foreach ($S in $Settings) { $Url += "?$S" }
 if ($Mutators.Count -gt 0) { $Url += "?Mutator=" + ($Mutators -join ",") }
