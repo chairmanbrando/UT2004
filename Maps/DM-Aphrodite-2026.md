@@ -1,6 +1,6 @@
 # DM-Aphrodite-2026
 
-#### Original: DOM-Aphrodite / DM-Aphroditex by Tynan Sylvester
+#### Original: DOM-CBP1-Aphrodite / DM-Aphroditex by Tynan Sylvester
 
 I must confess that I'm unsure of the history of this map and if the DM version was an official release by the author. Adding an "X" to its name feels mighty familiar to my own edits of maps way back when, so there's a nonzero chance this DOM-to-DM conversion was done myself 20 years ago.
 
