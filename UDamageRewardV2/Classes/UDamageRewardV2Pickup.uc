@@ -7,6 +7,9 @@
 //  a touch there ran the generic Pickup.Touch instead of UDamageReward's. That
 //  spawns an inventory copy (none for UDamage), announces the pickup and
 //  removes it, so the catcher heard and saw the pickup but got no UDamage.
+//  FadeOut, the second it spins away once its time is up, extends the base
+//  Pickup state too, with the same result; with no time left to give, it
+//  ignores touches instead.
 //
 //  Destroyed without anyone taking it (lava, out of the world), it brings the
 //  map's UDamage charger's respawn forward by the time it had left, when the
@@ -78,6 +81,13 @@ state FallingPickup
     {
         if ( ValidTouch(Other) )
             GiveUDamageTo(Pawn(Other));
+    }
+}
+
+state FadeOut
+{
+    function Touch( actor Other )
+    {
     }
 }
 
