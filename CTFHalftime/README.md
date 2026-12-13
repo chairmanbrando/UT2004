@@ -16,6 +16,8 @@ Then teams switch sides and colors, keeping the scores and everyone's stats inta
 
 However, there's a setting you can use for symmetrical maps that will keep current loadouts intact -- like in Bombing Run when a new round starts. Do not enable it for asymmetrical maps; that's counter to the entire point!
 
+If the match has a goal score, it's doubled by default: set it to 5 and a team needs 10 to win. One side of an asymmetrical map is likely easier to capture on than the other, so a team can run up the score fast in the first half.
+
 ## Switching teams/colors is gross.
 
 Yes, it's a bit confusing to go from shooting one color of enemy to another halfway through a match. But it was the simplest way to get this thing up and running, especially because I wanted bots to understand it. Bots are totally fine switching teams thanks to the "bots balance teams" game option, so this was the play.

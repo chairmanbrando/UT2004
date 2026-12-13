@@ -26,6 +26,12 @@
 //    fresh spawn's), armor and adrenaline are noted at the freeze (SaveKit)
 //    and given back on respawn (RestoreKit). Nothing timed carries over:
 //    UDamage, and a running combo, which also costs its adrenaline.
+//  - With bDoubleGoalScore, a match with a goal score needs twice it, as an
+//    easier side on an asymmetric map can run the score up fast. The game's
+//    options are read after mutators start, so it's set up on the first
+//    Tick, before anyone's joined: clients only get the shown goal
+//    (GameReplicationInfo.GoalScore) as they join (SetGoalScore,
+//    CTFHalftimeRules).
 //  Only in CTF (vehicle CTF too), and only with a time limit; once a match,
 //  not in overtime.
 //==============================================================================
@@ -37,6 +43,7 @@ var config int CountdownSeconds;    // the freeze before the second half, 5-30
 var config int WarningSeconds;      // the heads-up this long before halftime, 10-60
 var config bool bKeepLoadouts;      // players respawn with what they had at halftime
 var config string HalftimeText;     // shown at the freeze (CTFHalftimeMessage)
+var config bool bDoubleGoalScore;   // a set goal score is doubled
 
 // a player's kit at the freeze (bKeepLoadouts), and its weapons, flat
 struct Kit
@@ -64,9 +71,11 @@ var bool bDone;         // halftime has happened
 var bool bInHalftime;   // the freeze is on
 var int Countdown;      // seconds left in it
 var int HeldTime;       // the match clock while frozen
+var bool bGoalSet;       // SetGoalScore has run
 
 var localized string CountdownDisplayText, CountdownDescText, WarningDisplayText, WarningDescText;
 var localized string KeepDisplayText, KeepDescText, TextDisplayText, TextDescText;
+var localized string DoubleGoalDisplayText, DoubleGoalDescText;
 
 function bool MutatorIsAllowed()
 {
@@ -134,9 +143,39 @@ function Timer()
     }
 }
 
-// the game's own Timer counts the clock down every second; put it back
+// With bDoubleGoalScore, a goal score and a time limit (so there's a
+// halftime), twice the goal to win (CTFHalftimeRules), shown as the goal too
+function SetGoalScore()
+{
+    local DeathMatch G;
+
+    bGoalSet = true;
+    G = DeathMatch(Level.Game);
+    if ( !bDoubleGoalScore || G.GoalScore <= 0 || G.TimeLimit <= 0 )
+        return;
+    Rules.GoalScore = 2 * G.GoalScore;
+    G.GameReplicationInfo.GoalScore = Rules.GoalScore;
+}
+
+// the server browser's Goal Score, as doubled
+function GetServerDetails(out GameInfo.ServerResponseLine ServerState)
+{
+    local int i;
+
+    Super.GetServerDetails(ServerState);
+    if ( Rules == None || Rules.GoalScore <= 0 )
+        return;
+    for ( i = 0; i < ServerState.ServerInfo.Length; i++ )
+        if ( ServerState.ServerInfo[i].Key ~= "GoalScore" )
+            ServerState.ServerInfo[i].Value = string(Rules.GoalScore);
+}
+
+// the game's own Timer counts the clock down every second, so it's put back;
+// and the goal score is set up the first time
 function Tick(float DeltaTime)
 {
+    if ( !bGoalSet )
+        SetGoalScore();
     if ( bInHalftime )
         HoldClock();
 }
@@ -486,6 +525,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "CountdownSeconds", default.CountdownDisplayText, 0, 1, "Text", "2;5:30");
     PlayInfo.AddSetting(default.RulesGroup, "WarningSeconds", default.WarningDisplayText, 0, 1, "Text", "2;10:60");
     PlayInfo.AddSetting(default.RulesGroup, "bKeepLoadouts", default.KeepDisplayText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bDoubleGoalScore", default.DoubleGoalDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "HalftimeText", default.TextDisplayText, 0, 1, "Text", "40");
 }
 
@@ -496,6 +536,7 @@ static event string GetDescriptionText(string PropName)
         case "CountdownSeconds":    return default.CountdownDescText;
         case "WarningSeconds":      return default.WarningDescText;
         case "bKeepLoadouts":       return default.KeepDescText;
+        case "bDoubleGoalScore":    return default.DoubleGoalDescText;
         case "HalftimeText":        return default.TextDescText;
     }
     return Super.GetDescriptionText(PropName);
@@ -511,6 +552,9 @@ defaultproperties
     WarningDescText="How long before halftime everyone is warned that teams are about to switch sides, 10-60 seconds."
     KeepDisplayText="Keep Loadouts At Halftime"
     KeepDescText="Players alive at halftime start the second half with what they had: weapons, ammo, health (at least 100), armor and adrenaline. UDamage and running combos don't carry over. The level still resets. Best on symmetrical maps."
+    bDoubleGoalScore=True
+    DoubleGoalDisplayText="Double The Goal Score"
+    DoubleGoalDescText="With a goal score set, a team needs twice it to win, as one side of an asymmetric map can be quicker to capture on. No effect without a time limit."
     HalftimeText="HALFTIME"
     TextDisplayText="Halftime Text"
     TextDescText="The message shown when play stops at halftime. Blank for the default."
