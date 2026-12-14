@@ -8,6 +8,9 @@
         "Telefrag",
         "Translocator"
     ],
+    "cSpell.ignorePaths": [
+        "UC Files/**"
+    ],
     // Tools on PATH in VS Code's terminals, for "build <package>" (Tools\build.cmd)
     "terminal.integrated.env.windows": {
         "PATH": "${workspaceFolder}\\Tools;${env:PATH}"
