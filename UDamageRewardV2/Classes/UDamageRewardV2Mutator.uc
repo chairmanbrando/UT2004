@@ -7,8 +7,8 @@
 //    (UDamageRewardV2Pickup).
 //  - The "UDamage ending" warning restarts properly after an extension
 //    (UDamageUtil).
-//  - Optionally our unclipped UDamage sound, for its pickup and its ending
-//    warning; and their volumes, the holder's apart from everyone else's
+//  - A choice of sound for its pickup and its ending warning (UDamageSound);
+//    and their volumes, the holder's apart from everyone else's
 //    (UDamageUtil, UDamageV2Timer).
 //  - UDamage chargers use UDamageV2Pack for a longer-range respawn sound.
 //  - Optionally defensive: UDamage protects its holder (UDamageRewardV2Rules.NetDamage)
@@ -34,7 +34,7 @@ var config float SpawnSoundVolume;
 var config bool bDefensiveUDamage;  // UDamage protects its holder instead of doubling damage dealt
 var config bool bRuckusMode;        // armor chargers, big kegs and wildcard bases spawn UDamage
 var config float RuckusRespawnTime; // seconds between UDamage respawns in Ruckus Mode (stock 90)
-var config bool bUnclippedUDamageSound; // our UDamage sound for pickups and the ending warning
+var config string UDamageSound;     // the UDamage pickup and ending warning sound; empty for stock's
 var config float UDamageSoundVolume;    // those, as everyone else hears them
 var config float HolderSoundVolume;     // those, as the holder hears them
 var byte DefensiveLightHue;     // teal
@@ -43,7 +43,7 @@ var localized string KillBonusDisplayText, CapDisplayText, KillBonusDescText, Ca
 var localized string DefensiveDisplayText, DefensiveDescText;
 var localized string RuckusDisplayText, RuckusDescText, RuckusRespawnDisplayText, RuckusRespawnDescText;
 var localized string SoundRadiusDisplayText, SoundDisplayText, SoundRadiusDescText, SoundDescText;
-var localized string UnclippedDisplayText, UnclippedDescText;
+var localized string UDamageSoundDisplayText, UDamageSoundDescText;
 var localized string SpawnVolumeDisplayText, SpawnVolumeDescText;
 var localized string UDamageVolumeDisplayText, UDamageVolumeDescText, HolderVolumeDisplayText, HolderVolumeDescText;
 
@@ -145,7 +145,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "SpawnSoundRadius", default.SoundRadiusDisplayText, 0, 1, "Text", "6;0:100000");
     PlayInfo.AddSetting(default.RulesGroup, "SpawnSound", default.SoundDisplayText, 0, 1, "Text", "64");
     PlayInfo.AddSetting(default.RulesGroup, "SpawnSoundVolume", default.SpawnVolumeDisplayText, 0, 1, "Text", "4;0.0:2.0");
-    PlayInfo.AddSetting(default.RulesGroup, "bUnclippedUDamageSound", default.UnclippedDisplayText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "UDamageSound", default.UDamageSoundDisplayText, 0, 1, "Text", "64");
     PlayInfo.AddSetting(default.RulesGroup, "UDamageSoundVolume", default.UDamageVolumeDisplayText, 0, 1, "Text", "4;0.0:2.0");
     PlayInfo.AddSetting(default.RulesGroup, "HolderSoundVolume", default.HolderVolumeDisplayText, 0, 1, "Text", "4;0.0:2.0");
     PlayInfo.AddSetting(default.RulesGroup, "bDefensiveUDamage", default.DefensiveDisplayText, 0, 1, "Check");
@@ -161,7 +161,7 @@ static event string GetDescriptionText(string PropName)
         case "bCapUDamageTime":     return default.CapDescText;
         case "SpawnSoundRadius":    return default.SoundRadiusDescText;
         case "SpawnSound":          return default.SoundDescText;
-        case "bUnclippedUDamageSound": return default.UnclippedDescText;
+        case "UDamageSound":        return default.UDamageSoundDescText;
         case "SpawnSoundVolume":    return default.SpawnVolumeDescText;
         case "UDamageSoundVolume":  return default.UDamageVolumeDescText;
         case "HolderSoundVolume":   return default.HolderVolumeDescText;
@@ -178,12 +178,12 @@ defaultproperties
     KillBonusTime=3.000000
     bCapUDamageTime=True
     SpawnSoundRadius=3000.000000
-    SpawnSound="UDamageRewardV2.UDamagePickupRev"
+    SpawnSound="UDamageRewardV2.ClassicAmpRev"
     bDefensiveUDamage=False
     DefensiveLightHue=128
     bRuckusMode=False
     RuckusRespawnTime=30.000000
-    bUnclippedUDamageSound=True
+    UDamageSound="UDamageRewardV2.ClassicAmp"
     SpawnSoundVolume=0.900000
     UDamageSoundVolume=0.900000
     HolderSoundVolume=0.500000
@@ -193,8 +193,8 @@ defaultproperties
     UDamageVolumeDescText="Volume of the UDamage pickup sound and ending warning as other players hear them, from the holder, 0 to 2. Stock: 0.3 for the pickup, 0.45 for the warning."
     HolderVolumeDisplayText="UDamage Sound Volume (Holder)"
     HolderVolumeDescText="Volume of the UDamage pickup sound and ending warning as the holder hears them, right at their ears, 0 to 2."
-    UnclippedDisplayText="Unclipped UDamage Sound"
-    UnclippedDescText="Picking up UDamage and its ending warning play a remake of the stock sound without its harsh clipping. Off: the stock sound."
+    UDamageSoundDisplayText="UDamage Sound"
+    UDamageSoundDescText="Sound played when UDamage is picked up and when it's running out, as Package.Group.Name. Empty for the stock sound."
     RuckusDisplayText="Ruckus Mode"
     RuckusDescText="Every armor charger, big health keg and wildcard base spawns UDamage instead, and armor lying loose in the map is removed. All UDamage respawns on the Ruckus respawn time, and UDamage time stacks without the 30-second cap. Everything else in this mutator applies to them."
     RuckusRespawnDisplayText="Ruckus UDamage Respawn Time"

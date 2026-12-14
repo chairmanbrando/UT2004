@@ -55,12 +55,21 @@ static function UDamageRewardV2Rules FindRules(Actor A)
     return None;
 }
 
-// the UDamage pickup and warning sound, stock's or ours (Unclipped UDamage
-// Sound)
+// the UDamage pickup and warning sound: the mutator's UDamageSound, or stock's
+// if that's empty or can't be loaded (only loaded the first time; after that
+// it's found already in memory)
 static function Sound UDamageSound()
 {
-    if ( class'UDamageRewardV2Mutator'.default.bUnclippedUDamageSound )
-        return Sound'UDamageRewardV2.UDamagePickup';
+    local Sound S;
+    local string Name;
+
+    Name = class'UDamageRewardV2Mutator'.default.UDamageSound;
+    if ( Name != "" )
+    {
+        S = Sound(DynamicLoadObject(Name, class'Sound', true));
+        if ( S != None )
+            return S;
+    }
     return Sound'PickupSounds.UDamagePickup';
 }
 

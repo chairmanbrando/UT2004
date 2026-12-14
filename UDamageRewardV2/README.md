@@ -4,6 +4,8 @@ Fixes a long-standing bug where a dropped UDamage caught in midair wouldn't actu
 
 It also fixes what I personally consider a bug but is really only preference: Instead of only their gun, the holder's entire character model glows purple while under UDamage's effect. You no longer need a keen eye to pick out whomst to go after! Temporary whole-character effects, like being hit while armored, take precedence over this new glow so as to not upset damage messaging.
 
+The extra sound a UDamage holder's shots make is louder too, and online everyone now hears it. In stock UT2004, only the holder (and a listen server's host) does. Allegedly.
+
 Note: This is meant to be used *in place* of the original mutator rather than alongside it. The original doesn't provide a `GroupName` in its `defaultproperties` so I cannot make these two mutually exclusive. It's on you, brother!
 
 ## But wait, there's more!
@@ -21,8 +23,10 @@ The sound played when the UDamage spawns, its volume, and the range at which it'
 Here are some respawn sound options you can use:
 
 - `PickupSounds.UDamagePickup` (stock)
-- `UDamageRewardV2.UDamagePickup` (unclipped remake; see below)
-- `UDamageRewardV2.UDamagePickupRev` (unclipped remake backwards)
+- `UDamageRewardV2.ClassicAmp` (see below)
+- `UDamageRewardV2.ClassicAmpRev` (the above backwards; default)
+- `UDamageRewardV2.UDamagePickup` (no-clip replacement; see below)
+- `UDamageRewardV2.UDamagePickupRev` (no-clip replacement backwards)
 - `AmbModern.OneShot.hiss2`
 - `AmbModern.OneShot.light5a`
 - `AmbModern.OneShot.scream12`
@@ -33,11 +37,9 @@ If none satisfy, leave it stock or find your favorite in UnrealEd's sound packag
 
 #### A new UDamage sound!
 
-The stock UDamage pickup sound is loud and boosted to the point of heavy clipping, so this mutator comes with a from-scratch remake that's roughly as loud without the harshness. With the _Unclipped UDamage Sound_ option enabled, this new sound plays (at a configurable volume) when the UDamage is picked up and when it's running out.
+The stock UDamage pickup sound is loud and boosted to the point of heavy clipping, so now the sound can be changed -- and its volume too. It defaults to `UDamageRewardV2.ClassicAmp`, the sound from UT that I found embedded in CTF-FaceClassic. There's also `UDamageRewardV2.UDamagePickup`, a from-scratch replacement of the stock sound that's roughly as loud without the harshness. Leave the setting empty if you're fine with the default sound.
 
 There's a further third option for controlling the volume of the warning sound as the UDamage holder hears it. The stock sound plays extra loudly and right at your ears, so that deafening **WARG WARG WARG WARG** is no more.
-
-The extra sound a UDamage holder's shots make is louder too, and online everyone now hears it. In stock UT2004, only the holder (and a listen server's host) does. Allegedly.
 
 #### Offense through defense!
 

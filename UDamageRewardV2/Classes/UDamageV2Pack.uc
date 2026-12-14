@@ -10,10 +10,11 @@
 //  it arrives instead (state Pickup), so only UDamage gets it.
 //  Its pickup sound plays through UDamageUtil.PlayUDamageSound, at the
 //  holder's and everyone else's volumes.
-//  Imports our unclipped UDamage sound (Sounds\UDamagePickup.wav, from
-//  MakeUDamagePickup.ps1), used with the Unclipped UDamage Sound setting
-//  (UDamageUtil.UDamageSound); and its reverse (UDamagePickupRev), for the
-//  SpawnSound setting.
+//  Imports the sounds offered for the UDamageSound and SpawnSound settings
+//  (UDamageUtil.UDamageSound, GetSpawnSound): ClassicAmp (from a stock map)
+//  and its reverse, the defaults; and our unclipped remake of the stock
+//  sound (Sounds\UDamagePickup.wav, from MakeUDamagePickup.ps1) and its
+//  reverse.
 //  On a map with only this charger (and no Ruckus Mode), a dropped UDamage
 //  destroyed before anyone claims it (fallen into lava or out of the world)
 //  brings this one's respawn forward by the time that drop had left
@@ -25,6 +26,8 @@ class UDamageV2Pack extends UDamagePack
 
 #exec AUDIO IMPORT FILE=Sounds\UDamagePickup.wav NAME=UDamagePickup
 #exec AUDIO IMPORT FILE=Sounds\UDamagePickupRev.wav NAME=UDamagePickupRev
+#exec AUDIO IMPORT FILE=Sounds\ClassicAmp.wav NAME=ClassicAmp
+#exec AUDIO IMPORT FILE=Sounds\ClassicAmpRev.wav NAME=ClassicAmpRev
 
 var string SpawnSoundName;	// set by UDamageRewardV2Mutator
 var float SpawnSoundRadius;	// 0 keeps the stock respawn effect and sound
