@@ -309,7 +309,10 @@ function SecondHalf()
                 RestoreKit(C);
             // by team, as the new team may not have reached the client yet
             if ( PlayerController(C) != None )
+            {
                 PlayerController(C).ReceiveLocalizedMessage(class'CTFHalftimeMessage', 1 + C.PlayerReplicationInfo.Team.TeamIndex);
+                PlayerController(C).ReceiveLocalizedMessage(class'CTFHalftimeEnemyMessage', 1 + C.PlayerReplicationInfo.Team.TeamIndex);
+            }
         }
 }
 

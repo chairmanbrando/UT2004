@@ -2,8 +2,9 @@
 //  Halftime announcements (CTFHalftimeMutator): switch 0, halftime (the
 //  server's HalftimeText, carried by a CTFHalftimeTextInfo); 1 + a
 //  team index, the second half, naming the team the player is now on (by
-//  switch, since their new team may not have reached them yet); 100 + N, the
-//  warning, once, N seconds before halftime. The countdown itself is
+//  switch, since their new team may not have reached them yet), with the
+//  enemy line (CTFHalftimeEnemyMessage) under it; 100 + N, the warning,
+//  once, N seconds before halftime. The countdown itself is
 //  CTFHalftimeCountdown.
 //==============================================================================
 
