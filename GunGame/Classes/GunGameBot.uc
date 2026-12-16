@@ -5,8 +5,19 @@
 //    the Translocator: GunGame.BotTelefrag uses that from its inventory.
 //  - Fighting or running: stock bots weigh their weapon against their
 //    enemy's and retreat or go looking for a better one when it's weak, as
-//    the Assault Rifle and Shield Gun are. Here only health and height count,
-//    and there's no falling back to pickups.
+//    the Assault Rifle and Shield Gun are. Here only health and height count.
+//  - Pickups mid-fight (FightPickup): stock bots break off a fight for any
+//    pickup at all, health vials and ammo included (ChooseAttackMode's
+//    fallback). Here only for power-ups (super items: UDamage, the big
+//    shield, keg, super health) within SuperFightDist, unless the enemy is
+//    out of the bot's weapon's reach (WeaponRanges: a flak shot across the
+//    map does nothing), when anything within OutOfRangePickupDist will do.
+//    They keep shooting on the way (FallBack). In deathmatch that fallback is
+//    the only pickup search a bot with an enemy makes; without it, they only
+//    took power-ups with nobody in sight.
+//  - Out of reach: no shots at anything past the weapon's range (TooFar,
+//    FireWeaponAt, WeaponFireAgain), and with no pickup to go for, a visible
+//    enemy that far is closed in on (ClosingIn), watching for nearer ones.
 //  - Mines go on the floor near the enemy, to chase them (AdjustAim).
 //  - The Redeemer only goes off outside its own blast (WeaponFireAgain),
 //    unless it's been waiting too long.
@@ -21,6 +32,16 @@ var float RedeemerPatience; // seconds to hold the Redeemer's fire for a safe sh
 var float RedeemerHoldStart, RedeemerLastHeld;
 var float MinTranslocUse;   // how keen to get around with the Translocator, at least
 var float ShockBallRange;   // furthest from a visible enemy to fire Shock balls at
+var float SuperFightDist;       // furthest a power-up can be to break off a fight for it
+var float OutOfRangePickupDist; // likewise for any pickup, with the enemy out of reach
+struct WeaponRange
+{
+    var name WeaponClass;   // this class or a subclass
+    var float Range;        // past this, the weapon's not worth fighting with
+};
+var array<WeaponRange> WeaponRanges;   // weapons not listed reach anywhere
+var bool bFightSearch;      // in FightPickup's search
+var bool bAnyPickup;        // and it takes any pickup, not just power-ups
 
 // Bot's, keener on Translocator hops than some characters are (TranslocUse,
 // from their roster entry): on the Translocator tier it's that or walking
@@ -113,6 +134,12 @@ function bool WeaponFireAgain(float RefireRate, bool bFinishedFire)
 {
     local bool bFiring;
 
+    // a burst under way stops once its target's out of reach
+    if ( Target != None && TooFar(Target) )
+    {
+        StopFiring();
+        return false;
+    }
     if ( Pawn != None && Redeemer(Pawn.Weapon) != None && !Pawn.IsFiring() && RedeemerTooClose() )
     {
         if ( Level.TimeSeconds - RedeemerLastHeld > 2 )    // a new wait
@@ -186,7 +213,8 @@ function float RelativeStrength(Pawn Other)
 }
 
 // Bot's: retreating only when that much weaker (with stock's threshold for a
-// good weapon, less its skill discount), and no falling back to pickups
+// good weapon, less its skill discount), and falling back only to the pickups
+// FightPickup allows
 function ChooseAttackMode()
 {
     local float EnemyStrength;
@@ -203,8 +231,109 @@ function ChooseAttackMode()
         DoRetreat();
         return;
     }
+    if ( FightPickup() )
+        return;
+    if ( EnemyVisible() && TooFar(Enemy) && Pawn.bCanWalk && !Enemy.PhysicsVolume.bWaterVolume )
+    {
+        GoalString = "Close in";
+        GotoState('ClosingIn');
+        return;
+    }
     GoalString = "ChooseAttackMode FightEnemy";
     FightEnemy(true, EnemyStrength);
+}
+
+// Charging, holding fire (FireWeaponAt) while the enemy's out of reach, and
+// still watching for others: stock charging ignores sightings, so a bot only
+// switches enemies when shot. A sighting goes through the squad's threat
+// assessment as usual, nearer enemies counting for more, and a new enemy
+// starts the decision over (Bot.SeePlayer: WhatToDoNext). Every path node
+// reached decides again too, so once in reach it fights as usual.
+state ClosingIn extends Charging
+{
+    event SeePlayer(Pawn SeenPlayer)
+    {
+        Global.SeePlayer(SeenPlayer);
+    }
+}
+
+// No shots at anything out of the weapon's reach (TooFar): stock bots fire
+// at whatever they can see, however far.
+function bool FireWeaponAt(Actor A)
+{
+    if ( A == None )
+        A = Enemy;
+    if ( A != None && TooFar(A) )
+    {
+        if ( Pawn != None && Pawn.IsFiring() )
+            StopFiring();
+        return false;
+    }
+    return Super.FireWeaponAt(A);
+}
+
+// Stock's fallback to a pickup (ChooseAttackMode, as skilled: Skill + Tactics
+// over 2), for a power-up within SuperFightDist or, with the enemy out of the
+// weapon's reach, any pickup within OutOfRangePickupDist (straight-line).
+// Desireability hides the rest from the search.
+function bool FightPickup()
+{
+    local Actor OldMoveTarget, OldRouteGoal;
+    local Pickup P;
+    local float MaxDist;
+
+    if ( Skill + Tactics <= 2 || Pawn == None || Pawn.Weapon == None )
+        return false;
+    OldMoveTarget = MoveTarget;
+    OldRouteGoal = RouteGoal;
+    bAnyPickup = TooFar(Enemy);
+    bFightSearch = true;
+    if ( !FindInventoryGoal(0) )
+    {
+        bFightSearch = false;
+        return false;
+    }
+    bFightSearch = false;
+
+    if ( InventorySpot(RouteGoal) != None )
+        P = InventorySpot(RouteGoal).markedItem;
+    else
+        P = Pickup(RouteGoal);
+    if ( P != None && P.IsSuperItem() )
+        MaxDist = SuperFightDist;
+    else if ( P != None && bAnyPickup )
+        MaxDist = OutOfRangePickupDist;
+    if ( P == None || VSize(P.Location - Pawn.Location) > MaxDist )
+    {
+        MoveTarget = OldMoveTarget;
+        RouteGoal = OldRouteGoal;
+        return false;
+    }
+    GoalString = "Fight pickup"@P;
+    GotoState('FallBack');
+    return true;
+}
+
+// FightPickup's search: power-ups only, unless any pickup will do
+event float Desireability(Pickup P)
+{
+    if ( bFightSearch && !bAnyPickup && !P.IsSuperItem() )
+        return 0;
+    return Super.Desireability(P);
+}
+
+// A is further than the weapon reaches (WeaponRanges). The Shield Gun is a
+// melee weapon bots charge in with: never too far.
+function bool TooFar(Actor A)
+{
+    local int i;
+
+    if ( A == None || Pawn == None || Pawn.Weapon == None || Pawn.Weapon.bMeleeWeapon )
+        return false;
+    for ( i = 0; i < WeaponRanges.Length; i++ )
+        if ( Pawn.Weapon.IsA(WeaponRanges[i].WeaponClass) )
+            return VSize(A.Location - Pawn.Location) > WeaponRanges[i].Range;
+    return false;
 }
 
 defaultproperties
@@ -213,4 +342,14 @@ defaultproperties
     RedeemerPatience=3.000000
     MinTranslocUse=0.800000
     ShockBallRange=1200.000000
+    SuperFightDist=2500.000000
+    OutOfRangePickupDist=1500.000000
+    WeaponRanges(0)=(WeaponClass="FlakCannon",Range=1500.000000)
+    WeaponRanges(1)=(WeaponClass="AssaultRifle",Range=1800.000000)
+    WeaponRanges(2)=(WeaponClass="BioRifle",Range=1500.000000)
+    WeaponRanges(3)=(WeaponClass="LinkGun",Range=1800.000000)
+    WeaponRanges(4)=(WeaponClass="Minigun",Range=2000.000000)
+    WeaponRanges(5)=(WeaponClass="RocketLauncher",Range=3000.000000)
+    WeaponRanges(6)=(WeaponClass="ONSMineLayer",Range=1000.000000)
+    WeaponRanges(7)=(WeaponClass="ONSGrenadeLauncher",Range=1500.000000)
 }
