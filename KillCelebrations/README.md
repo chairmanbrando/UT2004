@@ -23,6 +23,10 @@ Kill an enemy with a shock combo while you're in the air and moving at 790 units
 
 Bonus: If your combo kills you too, you get **Worth it!** instead.
 
+## Oops...
+
+Kill an enemy with a rocket, flak shell, grenade, or any other blast that also kills you and you get a grey **Oops...** message. A shock combo that does this takes effort, so it gets **Worth it!** instead.
+
 ## Humiliation!
 
 Kill an enemy with the Shield Gun and you get a gold **Humiliation!** message.
@@ -110,6 +114,9 @@ RocketmanString="Fly, you fool!"
 [NiceComboMessage]
 NiceComboString="Nice combo!"
 WorthItString="Worth it!"
+
+[OopsMessage]
+OopsString="Oops..."
 
 [HumiliationMessage]
 HumiliationString="Humiliation!"

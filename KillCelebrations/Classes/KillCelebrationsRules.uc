@@ -58,9 +58,14 @@
 //  NiceComboMessage. The combo is instant, so ScoreKill sees the killer as
 //  they were when they fired.
 //  Worth it (bWorthIt): if the combo killed its maker too, they get "Worth
-//  it!" (NiceComboMessage switch 1) instead, however fast they were. The blast
-//  can reach the killer before or after their victim, so combo kills are held
-//  (ComboKills) until the tick after, and sent then.
+//  it!" (NiceComboMessage switch 1) instead, however fast they were.
+//  Oops (bOops): any other blast (a rocket's, a flak shell's, a grenade's...)
+//  that killed an enemy and its maker too gets them OopsMessage.
+//  A blast is the actor whose HurtRadius is running (bHurtEntry), which it is
+//  through every TakeDamage, so ScoreKill can find it (FindBlast). It reaches
+//  the killer before or after their victims, in no set order, so blast kills
+//  and suicides are noted (BlastKills, BlastSuicides) and matched as each
+//  comes, while the blast is still there to compare, then sent the tick after.
 //
 //  Revenge (bRevenge): killing the enemy who last killed you, within
 //  RevengeSeconds of that death, gets the killer RevengeMessage. Each enemy
@@ -111,13 +116,23 @@ var float HeadshotTime;
 var bool bNiceCombo;
 var int NiceComboSpeed;
 var bool bWorthIt;
+var bool bOops;
 var Pawn ComboPawn;             // the last shock combo hit, and when
 var float ComboTime;
 
-struct ComboKill
+struct BlastKill
 {
     var Controller Killer;
-    var bool bNice;
+    var Actor Blast;
+    var bool bCombo;            // a shock combo's
+    var bool bNice;             // Nice combo speed
+    var bool bSuicide;          // the blast killed Killer too
+};
+
+struct BlastSuicide
+{
+    var Controller C;
+    var Actor Blast;
 };
 
 var bool bRevenge;
@@ -132,9 +147,9 @@ struct KillerNote
 
 var array<KillerNote> Killers;            // each player's last enemy killer, and when
 
-var array<ComboKill> ComboKills;        // this tick's combo kills of enemies,
-var array<Controller> ComboSuicides;    // and players killed by their own combo
-var float ComboNoteTime;
+var array<BlastKill> BlastKills;        // this tick's blast kills of enemies,
+var array<BlastSuicide> BlastSuicides;  // and players killed by their own blast
+var float BlastNoteTime;
 
 function int NetDamage(int OriginalDamage, int Damage, Pawn Injured, Pawn InstigatedBy, vector HitLocation, out vector Momentum, class<DamageType> DamageType)
 {
@@ -213,62 +228,86 @@ function bool IsNiceComboSpeed(Controller Killer)
         && VSize(Killer.Pawn.Velocity) >= NiceComboSpeed );
 }
 
+// the actor whose HurtRadius is hurting someone now (bHurtEntry is set only
+// while it runs), or None. Projectiles' blasts and others' (a vehicle's
+// wreck, the Redeemer's) alike.
+function Actor FindBlast()
+{
+    local Actor A;
+
+    foreach DynamicActors(class'Actor', A)
+        if ( A.bHurtEntry )
+            return A;
+    return None;
+}
+
 // one blast hurts everyone in range in no set order, so whether the killer
-// died of it too is only known once it's done: held until a later tick
-function NoteComboKill(Controller Killer, bool bNice)
+// died of it too is matched as each is noted, and sent a tick later
+function NoteBlastKill(Controller Killer, Actor Blast, bool bCombo, bool bNice)
+{
+    local int i, j;
+
+    i = BlastKills.Length;
+    BlastKills.Length = i + 1;
+    BlastKills[i].Killer = Killer;
+    BlastKills[i].Blast = Blast;
+    BlastKills[i].bCombo = bCombo;
+    BlastKills[i].bNice = bNice;
+    for ( j = 0; j < BlastSuicides.Length; j++ )
+        if ( BlastSuicides[j].C == Killer && BlastSuicides[j].Blast == Blast )
+            BlastKills[i].bSuicide = true;
+    BlastNoteTime = Level.TimeSeconds;
+}
+
+function NoteBlastSuicide(Controller C, Actor Blast)
 {
     local int i;
 
-    i = ComboKills.Length;
-    ComboKills.Length = i + 1;
-    ComboKills[i].Killer = Killer;
-    ComboKills[i].bNice = bNice;
-    ComboNoteTime = Level.TimeSeconds;
-}
-
-function NoteComboSuicide(Controller C)
-{
-    ComboSuicides[ComboSuicides.Length] = C;
-    ComboNoteTime = Level.TimeSeconds;
-}
-
-function bool IsComboSuicide(Controller C)
-{
-    local int i;
-
-    for ( i = 0; i < ComboSuicides.Length; i++ )
-        if ( ComboSuicides[i] == C )
-            return true;
-    return false;
+    i = BlastSuicides.Length;
+    BlastSuicides.Length = i + 1;
+    BlastSuicides[i].C = C;
+    BlastSuicides[i].Blast = Blast;
+    for ( i = 0; i < BlastKills.Length; i++ )
+        if ( BlastKills[i].Killer == C && BlastKills[i].Blast == Blast )
+            BlastKills[i].bSuicide = true;
+    BlastNoteTime = Level.TimeSeconds;
 }
 
 function Tick(float DeltaTime)
 {
-    local int i, MsgSwitch;
+    local int i;
     local Controller C;
     local PlayerController PC;
+    local class<LocalMessage> MsgClass;
+    local int MsgSwitch;
 
-    if ( ComboNoteTime == Level.TimeSeconds || (ComboKills.Length == 0 && ComboSuicides.Length == 0) )
+    if ( BlastNoteTime == Level.TimeSeconds || (BlastKills.Length == 0 && BlastSuicides.Length == 0) )
         return;
-    for ( i = 0; i < ComboKills.Length; i++ )
+    for ( i = 0; i < BlastKills.Length; i++ )
     {
-        if ( ComboKills[i].Killer == None )
+        if ( BlastKills[i].Killer == None )
             continue;
-        if ( bWorthIt && IsComboSuicide(ComboKills[i].Killer) )
+        MsgClass = class'NiceComboMessage';
+        if ( BlastKills[i].bSuicide && BlastKills[i].bCombo && bWorthIt )
             MsgSwitch = 1;
-        else if ( ComboKills[i].bNice )
+        else if ( BlastKills[i].bSuicide && !BlastKills[i].bCombo && bOops )
+        {
+            MsgClass = class'OopsMessage';
+            MsgSwitch = 0;
+        }
+        else if ( BlastKills[i].bNice )
             MsgSwitch = 0;
         else
             continue;
         for ( C = Level.ControllerList; C != None; C = C.NextController )
         {
             PC = PlayerController(C);
-            if ( PC != None && (PC == ComboKills[i].Killer || IsWatching(PC, ComboKills[i].Killer)) )
-                PC.ReceiveLocalizedMessage(class'NiceComboMessage', MsgSwitch, ComboKills[i].Killer.PlayerReplicationInfo);
+            if ( PC != None && (PC == BlastKills[i].Killer || IsWatching(PC, BlastKills[i].Killer)) )
+                PC.ReceiveLocalizedMessage(MsgClass, MsgSwitch, BlastKills[i].Killer.PlayerReplicationInfo);
         }
     }
-    ComboKills.Length = 0;
-    ComboSuicides.Length = 0;
+    BlastKills.Length = 0;
+    BlastSuicides.Length = 0;
 }
 
 function bool IsEnemyKill(Controller Killer, Controller Killed)
@@ -465,6 +504,8 @@ function ScoreKill(Controller Killer, Controller Killed)
     local PlayerController PC;
     local vector From;
     local bool bMeasured, bRocketKill, bSmoochKill, bOverkillKill, bGibbedKill, bHumiliationKill, bRevengeKill;
+    local bool bCombo;
+    local Actor Blast;
     local int Headshots;
     local int Meters;
 
@@ -481,8 +522,16 @@ function ScoreKill(Controller Killer, Controller Killed)
         bRocketKill = IsRocketman(Killer, Killed);
         bHumiliationKill = ( bHumiliation && LastHitPawn == Killed.Pawn && LastHitTime == Level.TimeSeconds
             && ClassIsChildOf(LastHitType, class'DamTypeShieldImpact') && IsEnemyKill(Killer, Killed) );
-        if ( IsComboDeath(Killed) && IsEnemyKill(Killer, Killed) )
-            NoteComboKill(Killer, IsNiceComboSpeed(Killer));
+        if ( IsEnemyKill(Killer, Killed) )
+        {
+            bCombo = IsComboDeath(Killed);
+            if ( (bCombo && (bNiceCombo || bWorthIt)) || (!bCombo && bOops) )
+            {
+                Blast = FindBlast();
+                if ( Blast != None )
+                    NoteBlastKill(Killer, Blast, bCombo, bCombo && IsNiceComboSpeed(Killer));
+            }
+        }
         if ( IsEnemyKill(Killer, Killed) && xPawn(Killed.Pawn) != None )
         {
             bOverkillKill = ( bOverkill && -Killed.Pawn.Health >= OverkillAmount );
@@ -497,8 +546,12 @@ function ScoreKill(Controller Killer, Controller Killed)
             && TeamPlayerReplicationInfo(Killer.PlayerReplicationInfo) != None )
             Headshots = TeamPlayerReplicationInfo(Killer.PlayerReplicationInfo).headcount;
     }
-    else if ( Killer != None && Killer == Killed && Killed.Pawn != None && IsComboDeath(Killed) )
-        NoteComboSuicide(Killed);
+    else if ( Killer != None && Killer == Killed && Killed.Pawn != None && (bWorthIt || bOops) )
+    {
+        Blast = FindBlast();
+        if ( Blast != None )
+            NoteBlastSuicide(Killed, Blast);
+    }
     RocketmanPawn = None;
     HeadshotPawn = None;
     ComboPawn = None;
@@ -579,6 +632,7 @@ defaultproperties
     bNiceCombo=True
     NiceComboSpeed=790
     bWorthIt=True
+    bOops=True
     bRevenge=True
     RevengeSeconds=15.000000
 }

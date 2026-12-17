@@ -17,6 +17,8 @@
 //    (KillCelebrationsRules, NiceComboMessage).
 //  - Worth it (bWorthIt): "Worth it!" instead for a shock combo kill that
 //    killed its maker too, at any speed.
+//  - Oops (bOops): "Oops..." for any other blast (rocket, flak shell,
+//    grenade...) that killed an enemy and its maker too (OopsMessage).
 //  - Bombs (bBombs): "35-Bomb!" and so on, every 5 kills in a spree past
 //    Wicked Sick (SpreeBombMessage).
 //  - Humiliation (bHumiliation): "Humiliation!" in gold for a Shield Gun kill
@@ -49,6 +51,7 @@ var config bool bRocketman;
 var config bool bNiceCombo;
 var config int NiceComboSpeed;
 var config bool bWorthIt;
+var config bool bOops;
 var config bool bSmooch;
 var config bool bOverkill;
 var config int OverkillAmount;
@@ -59,7 +62,7 @@ var config int RevengeSeconds;
 var localized string MultiKillCountText, MultiKillCountDesc;
 var localized string DistanceText, DistanceDesc, HeadshotCountText, HeadshotCountDesc, AwardsText, AwardsDesc;
 var localized string HumiliationText, HumiliationDesc, BombsText, BombsDesc;
-var localized string RocketmanText, RocketmanDesc, NiceComboText, NiceComboDesc, NiceComboSpeedText, NiceComboSpeedDesc, WorthItText, WorthItDesc, SmoochText, SmoochDesc;
+var localized string RocketmanText, RocketmanDesc, NiceComboText, NiceComboDesc, NiceComboSpeedText, NiceComboSpeedDesc, WorthItText, WorthItDesc, OopsText, OopsDesc, SmoochText, SmoochDesc;
 var localized string OverkillText, OverkillDesc, OverkillAmountText, OverkillAmountDesc, GibbedText, GibbedDesc;
 var localized string RevengeText, RevengeDesc, RevengeSecondsText, RevengeSecondsDesc;
 
@@ -86,6 +89,7 @@ function PostBeginPlay()
     G.bNiceCombo = bNiceCombo;
     G.NiceComboSpeed = NiceComboSpeed;
     G.bWorthIt = bWorthIt;
+    G.bOops = bOops;
     G.bSmooch = bSmooch;
     G.bOverkill = bOverkill;
     G.OverkillAmount = OverkillAmount;
@@ -109,6 +113,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "bNiceCombo", default.NiceComboText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "NiceComboSpeed", default.NiceComboSpeedText, 0, 1, "Text", "4;0:9999");
     PlayInfo.AddSetting(default.RulesGroup, "bWorthIt", default.WorthItText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bOops", default.OopsText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bHumiliation", default.HumiliationText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bBombs", default.BombsText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bSmooch", default.SmoochText, 0, 1, "Check");
@@ -131,6 +136,7 @@ static event string GetDescriptionText(string PropName)
         case "bNiceCombo":      return default.NiceComboDesc;
         case "NiceComboSpeed":  return default.NiceComboSpeedDesc;
         case "bWorthIt":        return default.WorthItDesc;
+        case "bOops":           return default.OopsDesc;
         case "bHumiliation":    return default.HumiliationDesc;
         case "bBombs":          return default.BombsDesc;
         case "bSmooch":         return default.SmoochDesc;
@@ -153,6 +159,7 @@ defaultproperties
     bNiceCombo=True
     NiceComboSpeed=790
     bWorthIt=True
+    bOops=True
     bHumiliation=True
     bBombs=True
     bSmooch=True
@@ -177,6 +184,8 @@ defaultproperties
     NiceComboSpeedDesc="How fast you must be moving, in any direction, for 'Nice combo!'. Running is 440."
     WorthItText="Worth It Kills"
     WorthItDesc="'Worth it!' for a shock combo that kills an enemy and you too."
+    OopsText="Oops Kills"
+    OopsDesc="'Oops...' for any other blast, like a rocket or flak shell, that kills an enemy and you too."
     BombsText="Spree Bombs"
     BombsDesc="'35-Bomb!', '40-Bomb!' and so on, every 5 kills in a spree past Wicked Sick, where the stock spree messages stop."
     HumiliationText="Humiliation Kills"
