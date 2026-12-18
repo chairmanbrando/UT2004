@@ -11,7 +11,7 @@
 
 class AwardMessage extends CriticalEventPlus;
 
-var localized string AwardStrings[5];
+var localized string AwardStrings[7];
 var int BelowSpree;          // added to the switch: shown a line lower
 var float BelowSpreeOffset;  // how much lower, as a fraction of the screen
 
@@ -59,4 +59,6 @@ defaultproperties
     AwardStrings(2)="Charlie Don't Surf!"
     AwardStrings(3)="Elton John!"
     AwardStrings(4)="This Ain't Quake 3!"
+    AwardStrings(5)="Doomguy!"
+    AwardStrings(6)="Toasty!"
 }

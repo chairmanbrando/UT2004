@@ -78,6 +78,8 @@ And some new ones sans any announcer support, each for 15 kills:
 - **Charlie Don't Surf!** with the Minigun
 - **Elton John!** with rockets
 - **This Ain't Quake 3!** with the Link Gun's beam
+- **Doomguy!** with the Assault Rifle's bullets
+- **Toasty!** with the Lightning Gun, headshots included
 
 ## Custom Message Support
 
@@ -143,6 +145,8 @@ AwardStrings[1]="Hitscammer!"
 AwardStrings[2]="Charlie Don't Surf!"
 AwardStrings[3]="Elton John!"
 AwardStrings[4]="This Ain't Quake 3!"
+AwardStrings[5]="Doomguy!"
+AwardStrings[6]="Toasty!"
 ~~~
 
 A few come from the game's own files instead, so you change them there:

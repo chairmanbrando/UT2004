@@ -50,7 +50,7 @@
 //  Awards (bAwards): stock's Flak Monkey, Combo Whore, Head Hunter and Road
 //  Rampage, which it only announces, get the killer AwardMessage when their
 //  count reaches the award's (CheckAwards), once a match (AwardsShown). So do
-//  AwardKills enemy kills by each of AwardTypes, counted here.
+//  AwardKills enemy kills by each of AwardTypes, counted here (IsAwardType).
 //
 //  Nice combo (bNiceCombo): an enemy killed by a shock combo (noted by
 //  NetDamage, as for Rocketman) while the killer was falling (jumping, dodging
@@ -92,11 +92,11 @@ struct Awarded
 {
     var PlayerReplicationInfo PRI;
     var int Bits;               // 1 << AwardMessage switch, for each shown
-    var int Kills[5];           // enemy kills by each of AwardTypes
+    var int Kills[7];           // enemy kills by each of AwardTypes
 };
 
 var array<Awarded> AwardsShown;
-var class<DamageType> AwardTypes[5];    // AwardMessage switch 4 on, as counted here
+var class<DamageType> AwardTypes[7];    // AwardMessage switch 4 on, as counted here
 var int AwardKills;                     // how many of one for its award
 var Pawn LastHitPawn;                   // the last hit, its damage type, and when
 var class<DamageType> LastHitType;
@@ -433,7 +433,7 @@ function CheckAwards(Controller Killer, Controller Killed)
     if ( Killed != None && Killed.Pawn != None && LastHitPawn == Killed.Pawn && LastHitTime == Level.TimeSeconds
         && LastHitType != None && IsEnemyKill(Killer, Killed) && !ClassIsChildOf(LastHitType, class'DamTypeSuperShockBeam') )
         for ( j = 0; j < ArrayCount(AwardTypes); j++ )
-            if ( ClassIsChildOf(LastHitType, AwardTypes[j]) )
+            if ( IsAwardType(LastHitType, j) )
             {
                 AwardsShown[i].Kills[j]++;
                 if ( AwardsShown[i].Kills[j] >= AwardKills )
@@ -451,6 +451,29 @@ function CheckAwards(Controller Killer, Controller Killed)
         ShowAward(Killer, i, 2);
     if ( TPRI.ranovercount >= 10 )
         ShowAward(Killer, i, 3);
+}
+
+// Type counts for AwardTypes[j]. Some go by the weapon too (its damage type's
+// WeaponClass), so a mod's own damage type for it still counts:
+//  - the assault rifle's bullets take any of its non-grenade damage types, so a
+//    primary fire turned into something else counts;
+//  - the lightning gun's shot takes all of its damage types, headshots included.
+function bool IsAwardType(class<DamageType> Type, int j)
+{
+    local class<WeaponDamageType> WType;
+    local class<Weapon> WClass;
+
+    if ( ClassIsChildOf(Type, AwardTypes[j]) )
+        return true;
+    WType = class<WeaponDamageType>(Type);
+    if ( WType == None || WType.default.WeaponClass == None )
+        return false;
+    WClass = WType.default.WeaponClass;
+    if ( AwardTypes[j] == class'DamTypeAssaultBullet' )
+        return ( ClassIsChildOf(WClass, class'AssaultRifle') && !ClassIsChildOf(Type, class'DamTypeAssaultGrenade') );
+    if ( AwardTypes[j] == class'DamTypeSniperShot' )
+        return ClassIsChildOf(WClass, class'SniperRifle');
+    return false;
 }
 
 // PRI's entry in AwardsShown, added if new
@@ -622,6 +645,8 @@ defaultproperties
     AwardTypes(2)=Class'XWeapons.DamTypeMinigunBullet'
     AwardTypes(3)=Class'XWeapons.DamTypeRocket'
     AwardTypes(4)=Class'XWeapons.DamTypeLinkShaft'
+    AwardTypes(5)=Class'XWeapons.DamTypeAssaultBullet'
+    AwardTypes(6)=Class'XWeapons.DamTypeSniperShot'
     AwardKills=15
     bRocketman=True
     bSmooch=True
