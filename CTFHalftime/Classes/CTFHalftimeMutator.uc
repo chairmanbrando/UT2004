@@ -4,7 +4,8 @@
 //  start of the match, so neither side starts it ahead.
 //  - The freeze is Assault's end-of-round state: each player and bot's
 //    RoundHasEnded (Controller state RoundEnded) turns its pawn off where it
-//    stands (no movement, firing or respawning), the view behind it. Drivers
+//    stands (no movement, firing or respawning), the view behind it, or
+//    behind their team's flag carrier if it has one (TeamCarrier). Drivers
 //    are put out of their vehicles (and turrets) first, and vehicles stop.
 //    Projectiles in flight are removed, nobody takes damage (CTFHalftimeRules)
 //    and the match clock holds (HoldClock).
@@ -235,11 +236,11 @@ function bool IsPlaying(Controller C)
 }
 
 // stops C and its pawn where they are, out of any vehicle or turret first; a
-// player watches theirs from behind
+// player watches theirs from behind, or their team's flag carrier if it has one
 function Freeze(Controller C)
 {
     local PlayerController PC;
-    local Pawn P;
+    local Pawn P, Carrier;
 
     if ( Vehicle(C.Pawn) != None )
         Vehicle(C.Pawn).KDriverLeave(true);
@@ -249,6 +250,9 @@ function Freeze(Controller C)
     if ( PC == None )
         return;
     PC.ClientRoundEnded();
+    Carrier = TeamCarrier(C);
+    if ( Carrier != None )
+        P = Carrier;
     if ( P != None )
     {
         PC.SetViewTarget(P);
@@ -256,6 +260,20 @@ function Freeze(Controller C)
         PC.bBehindView = true;
         PC.ClientSetBehindView(true);
     }
+}
+
+// whoever on C's team holds the enemy flag (held flags stay held through the
+// freeze), or None
+function Pawn TeamCarrier(Controller C)
+{
+    local CTFFlag F;
+
+    if ( C.PlayerReplicationInfo == None || C.PlayerReplicationInfo.Team == None )
+        return None;
+    foreach DynamicActors(class'CTFFlag', F)
+        if ( F.bHeld && F.Holder != None && F.HolderPRI != None && F.HolderPRI.Team == C.PlayerReplicationInfo.Team )
+            return F.Holder;
+    return None;
 }
 
 // anyone who spawned since (joined, or a bot added) stops too
