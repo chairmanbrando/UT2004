@@ -25,6 +25,9 @@
 //  DamageRadius, and traces down from the victim that far. A qualifying hit is
 //  noted (RocketmanPawn, RocketmanTime), and ScoreKill, run within the same
 //  TakeDamage if it killed, checks it.
+//  Air Bud (bAirBud): the same for a flak shell (AirBudMessage). Its blast
+//  reaches FlakShellRadius, which FlakShell.Explode passes HurtRadius rather
+//  than its DamageRadius (IsAboveShellReach; AirBudPawn, AirBudTime).
 //
 //  Smooch (bSmooch): an enemy killed from SmoochMeters or closer (as measured
 //  for the message, so rounded), by anything, gets both SmoochMessage.
@@ -108,6 +111,10 @@ var bool bSmooch;
 var int SmoochMeters;
 var Pawn RocketmanPawn;         // the last qualifying rocket hit, and when
 var float RocketmanTime;
+var bool bAirBud;
+var float FlakShellRadius;
+var Pawn AirBudPawn;            // the last qualifying flak shell hit, and when
+var float AirBudTime;
 var bool bOverkill;
 var int OverkillAmount;
 var bool bGibbed;
@@ -173,6 +180,12 @@ function int NetDamage(int OriginalDamage, int Damage, Pawn Injured, Pawn Instig
         RocketmanPawn = Injured;
         RocketmanTime = Level.TimeSeconds;
     }
+    if ( bAirBud && Injured != None && Vehicle(Injured) == None && Injured.Physics == PHYS_Falling
+        && ClassIsChildOf(DamageType, class'DamTypeFlakShell') && IsAboveShellReach(Injured) )
+    {
+        AirBudPawn = Injured;
+        AirBudTime = Level.TimeSeconds;
+    }
     return Super.NetDamage(OriginalDamage, Damage, Injured, InstigatedBy, HitLocation, Momentum, DamageType);
 }
 
@@ -186,6 +199,19 @@ function bool IsAboveBlastReach(Pawn P)
     foreach DynamicActors(class'RocketProj', R)
         if ( R.bHurtEntry )
             return ( Trace(HitLocation, HitNormal, P.Location - vect(0,0,1) * R.DamageRadius, P.Location, false) == None );
+    return false;
+}
+
+// as IsAboveBlastReach, for an exploding flak shell, whose blast reaches
+// FlakShellRadius (FlakShell.Explode's, not its DamageRadius)
+function bool IsAboveShellReach(Pawn P)
+{
+    local FlakShell S;
+    local vector HitLocation, HitNormal;
+
+    foreach DynamicActors(class'FlakShell', S)
+        if ( S.bHurtEntry )
+            return ( Trace(HitLocation, HitNormal, P.Location - vect(0,0,1) * FlakShellRadius, P.Location, false) == None );
     return false;
 }
 
@@ -212,6 +238,13 @@ function bool WasGibbed(xPawn P)
 function bool IsRocketman(Controller Killer, Controller Killed)
 {
     return ( bRocketman && RocketmanPawn != None && RocketmanPawn == Killed.Pawn && RocketmanTime == Level.TimeSeconds
+        && IsEnemyKill(Killer, Killed) );
+}
+
+// Killed died of the qualifying flak shell hit just noted, from an enemy
+function bool IsAirBud(Controller Killer, Controller Killed)
+{
+    return ( bAirBud && AirBudPawn != None && AirBudPawn == Killed.Pawn && AirBudTime == Level.TimeSeconds
         && IsEnemyKill(Killer, Killed) );
 }
 
@@ -526,7 +559,7 @@ function ScoreKill(Controller Killer, Controller Killed)
     local Controller C;
     local PlayerController PC;
     local vector From;
-    local bool bMeasured, bRocketKill, bSmoochKill, bOverkillKill, bGibbedKill, bHumiliationKill, bRevengeKill;
+    local bool bMeasured, bRocketKill, bAirBudKill, bSmoochKill, bOverkillKill, bGibbedKill, bHumiliationKill, bRevengeKill;
     local bool bCombo;
     local Actor Blast;
     local int Headshots;
@@ -543,6 +576,7 @@ function ScoreKill(Controller Killer, Controller Killed)
         else
             bMeasured = FindDeath(Killer, From);
         bRocketKill = IsRocketman(Killer, Killed);
+        bAirBudKill = IsAirBud(Killer, Killed);
         bHumiliationKill = ( bHumiliation && LastHitPawn == Killed.Pawn && LastHitTime == Level.TimeSeconds
             && ClassIsChildOf(LastHitType, class'DamTypeShieldImpact') && IsEnemyKill(Killer, Killed) );
         if ( IsEnemyKill(Killer, Killed) )
@@ -576,10 +610,11 @@ function ScoreKill(Controller Killer, Controller Killed)
             NoteBlastSuicide(Killed, Blast);
     }
     RocketmanPawn = None;
+    AirBudPawn = None;
     HeadshotPawn = None;
     ComboPawn = None;
 
-    if ( bMeasured || bRocketKill || bHumiliationKill || bOverkillKill || bGibbedKill || bRevengeKill || Headshots >= 2 )
+    if ( bMeasured || bRocketKill || bAirBudKill || bHumiliationKill || bOverkillKill || bGibbedKill || bRevengeKill || Headshots >= 2 )
     {
         if ( bMeasured )
         {
@@ -597,6 +632,8 @@ function ScoreKill(Controller Killer, Controller Killed)
                     PC.ReceiveLocalizedMessage(class'KillDistanceMessage', Meters + 1, Killer.PlayerReplicationInfo, Killed.PlayerReplicationInfo);
                 if ( bRocketKill )
                     PC.ReceiveLocalizedMessage(class'RocketmanMessage', 0, Killer.PlayerReplicationInfo);
+                if ( bAirBudKill )
+                    PC.ReceiveLocalizedMessage(class'AirBudMessage', 0, Killer.PlayerReplicationInfo);
                 if ( bHumiliationKill )
                     PC.ReceiveLocalizedMessage(class'HumiliationMessage', 0, Killer.PlayerReplicationInfo);
                 if ( bSmoochKill )
@@ -649,6 +686,8 @@ defaultproperties
     AwardTypes(6)=Class'XWeapons.DamTypeSniperShot'
     AwardKills=15
     bRocketman=True
+    bAirBud=True
+    FlakShellRadius=220.000000
     bSmooch=True
     SmoochMeters=1
     bOverkill=True

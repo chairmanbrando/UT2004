@@ -17,6 +17,10 @@ Kill an enemy with a rocket while they're in the air and you get a **Rocketman!*
 
 Your victim must be high enough that a rocket hitting the floor below them couldn't have reached them: their feet about 3.4m (176 units) up, for a rocket's 220-unit blast. Thus, it takes a direct hit or one on a wall beside them.
 
+## Air Bud!
+
+The same, but with a flak shell: kill an airborne enemy with one and you get a green **Air Bud!** The shell's blast is also 220 units, so the same height rule applies.
+
 ## Nice combo!
 
 Kill an enemy with a shock combo while you're in the air and moving at 790 units per second or more in any direction, and you get a purple **Nice combo!** message.
@@ -112,6 +116,9 @@ Every message this mutator adds can be reworded too. Make a `KillCelebrations.in
 ~~~ini
 [RocketmanMessage]
 RocketmanString="Fly, you fool!"
+
+[AirBudMessage]
+AirBudString="Air Bud!"
 
 [NiceComboMessage]
 NiceComboString="Nice combo!"

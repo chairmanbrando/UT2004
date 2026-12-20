@@ -12,6 +12,8 @@
 //  - Rocketman (bRocketman): "Rocketman!" for killing an enemy with a rocket
 //    while they're in the air, too high for a floor shot to reach them
 //    (KillCelebrationsRules, RocketmanMessage).
+//  - Air Bud (bAirBud): "Air Bud!" in green, the same for a flak shell
+//    (AirBudMessage).
 //  - Nice combo (bNiceCombo): "Nice combo!" in purple for a shock combo kill
 //    while in the air and moving at NiceComboSpeed or more in any direction
 //    (KillCelebrationsRules, NiceComboMessage).
@@ -48,6 +50,7 @@ var config bool bAwards;
 var config bool bHumiliation;
 var config bool bBombs;
 var config bool bRocketman;
+var config bool bAirBud;
 var config bool bNiceCombo;
 var config int NiceComboSpeed;
 var config bool bWorthIt;
@@ -62,7 +65,7 @@ var config int RevengeSeconds;
 var localized string MultiKillCountText, MultiKillCountDesc;
 var localized string DistanceText, DistanceDesc, HeadshotCountText, HeadshotCountDesc, AwardsText, AwardsDesc;
 var localized string HumiliationText, HumiliationDesc, BombsText, BombsDesc;
-var localized string RocketmanText, RocketmanDesc, NiceComboText, NiceComboDesc, NiceComboSpeedText, NiceComboSpeedDesc, WorthItText, WorthItDesc, OopsText, OopsDesc, SmoochText, SmoochDesc;
+var localized string RocketmanText, RocketmanDesc, AirBudText, AirBudDesc,NiceComboText, NiceComboDesc, NiceComboSpeedText, NiceComboSpeedDesc, WorthItText, WorthItDesc, OopsText, OopsDesc, SmoochText, SmoochDesc;
 var localized string OverkillText, OverkillDesc, OverkillAmountText, OverkillAmountDesc, GibbedText, GibbedDesc;
 var localized string RevengeText, RevengeDesc, RevengeSecondsText, RevengeSecondsDesc;
 
@@ -86,6 +89,7 @@ function PostBeginPlay()
     G.bHumiliation = bHumiliation;
     G.bBombs = bBombs;
     G.bRocketman = bRocketman;
+    G.bAirBud = bAirBud;
     G.bNiceCombo = bNiceCombo;
     G.NiceComboSpeed = NiceComboSpeed;
     G.bWorthIt = bWorthIt;
@@ -110,6 +114,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "bHeadshotCount", default.HeadshotCountText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bAwards", default.AwardsText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bRocketman", default.RocketmanText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bAirBud", default.AirBudText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bNiceCombo", default.NiceComboText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "NiceComboSpeed", default.NiceComboSpeedText, 0, 1, "Text", "4;0:9999");
     PlayInfo.AddSetting(default.RulesGroup, "bWorthIt", default.WorthItText, 0, 1, "Check");
@@ -133,6 +138,7 @@ static event string GetDescriptionText(string PropName)
         case "bHeadshotCount":  return default.HeadshotCountDesc;
         case "bAwards":         return default.AwardsDesc;
         case "bRocketman":      return default.RocketmanDesc;
+        case "bAirBud":         return default.AirBudDesc;
         case "bNiceCombo":      return default.NiceComboDesc;
         case "NiceComboSpeed":  return default.NiceComboSpeedDesc;
         case "bWorthIt":        return default.WorthItDesc;
@@ -156,6 +162,7 @@ defaultproperties
     bHeadshotCount=True
     bAwards=True
     bRocketman=True
+    bAirBud=True
     bNiceCombo=True
     NiceComboSpeed=790
     bWorthIt=True
@@ -178,6 +185,8 @@ defaultproperties
     AwardsDesc="Shows 'Head Hunter!', 'Flak Monkey!' and the like where killing spree messages go when you earn them, plus some new ones for other weapons."
     RocketmanText="Rocketman Kills"
     RocketmanDesc="'Rocketman!' for killing an enemy with a rocket while they're in the air. They must be too high for a rocket hitting the floor below them to have reached them (about 3.4m), so it takes a direct hit or a wall beside them."
+    AirBudText="Air Bud Kills"
+    AirBudDesc="'Air Bud!' for killing an enemy with a flak shell while they're in the air. As with 'Rocketman!', a shell hitting the floor below them can't count."
     NiceComboText="Nice Combo Kills"
     NiceComboDesc="'Nice combo!' for a shock combo kill while you're in the air and moving fast."
     NiceComboSpeedText="Nice Combo Speed"
@@ -204,6 +213,6 @@ defaultproperties
     RevengeSecondsDesc="How many seconds after your death you have to kill your killer for 'Revenge!'."
     GroupName="KillCelebrations"
     FriendlyName="Kill Celebrations"
-    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Nice combo!', 'Humiliation!', 'Smooch!', 'Overkill!', 'Gibbed!', 'Revenge!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
+    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Air Bud!', 'Nice combo!', 'Humiliation!', 'Smooch!', 'Overkill!', 'Gibbed!', 'Revenge!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
     bAddToServerPackages=True
 }
