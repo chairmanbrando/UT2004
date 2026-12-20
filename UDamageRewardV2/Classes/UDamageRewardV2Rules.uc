@@ -70,8 +70,26 @@ function ScoreKill(Controller Killer, Controller Killed)
         }
     }
 
+    // Suicides and killer-less deaths drop nothing (stock), so the time would
+    // just be lost: give it back to the map's sole charger instead, as an
+    // unclaimed drop would (UDamageRewardV2Pickup.Destroyed)
+    if ( Killed != None && (Killer == None || Killer == Killed) )
+        ReturnUDamageTime(xPawn(Killed.Pawn));
+
     // stock behaviour: drop the victim's remaining UDamage
     Super.ScoreKill(Killer, Killed);
+}
+
+// Brings the sole charger's respawn forward by Dying's remaining UDamage time
+function ReturnUDamageTime(xPawn Dying)
+{
+    local UDamageV2Pack Charger;
+
+    if ( Dying == None || Dying.UDamageTime <= Level.TimeSeconds || Level.Game.bGameEnded )
+        return;
+    Charger = GetSoleCharger();
+    if ( Charger != None )
+        Charger.ShortenRespawn(Dying.UDamageTime - Level.TimeSeconds);
 }
 
 // Same as UDamageRules.ThrowUDamage, but spawns a UDamageRewardV2Pickup that knows the cap

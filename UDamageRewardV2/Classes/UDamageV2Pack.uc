@@ -18,7 +18,9 @@
 //  On a map with only this charger (and no Ruckus Mode), a dropped UDamage
 //  destroyed before anyone claims it (fallen into lava or out of the world)
 //  brings this one's respawn forward by the time that drop had left
-//  (ShortenRespawn, from UDamageRewardV2Pickup.Destroyed).
+//  (ShortenRespawn, from UDamageRewardV2Pickup.Destroyed), as does a holder's
+//  suicide or killer-less death, which drops nothing
+//  (UDamageRewardV2Rules.ReturnUDamageTime).
 //==============================================================================
 
 class UDamageV2Pack extends UDamagePack
