@@ -2,7 +2,7 @@
 
 Post-death but before derezzing, you can now gib corpses. After all, why not add insult to injury?
 
-#### Quick functionality notes
+## Quick Functionality Notes
 
 - Any explosive projectile can do the job.
 - It takes 80 post-death explosive damage to trigger.
@@ -10,7 +10,7 @@ Post-death but before derezzing, you can now gib corpses. After all, why not add
 - Skeletons and bodies already fading out are left alone.
 - Low gore mode turns it off.
 
-#### A sad caveat
+## A Sad Caveat
 
 This is mostly a client-side effect. The server stops caring about a dead player/bot quite quickly, handing the ragdolling and gibbing and whatnot over to the client to deal with, so no one's corpse positions truly match.
 
@@ -19,3 +19,9 @@ It's possible, then, perhaps even likely in practice, that the guy you're trying
 Bummer, I know. If there's a possible fix at all, it would mean somehow ensuring corpse positions are shared to all clients. Simulating ragdolls on the server is a ton of extra wasteful work (if it's even possible!), and it'd probably look like jittery crap due to the tick rate. Removing ragdolling and having corpses zorp to the ground is dumb too. Even tracking corpses and relaying messages about them between client and server is a pain.
 
 So, just do your [felony abuse of a corpse](https://www.youtube.com/watch?v=hbkzg898LEM) and hope for the best. 🤷‍♀️
+
+## Settings
+
+There's only one so far:
+
+- **Full Death Throw**: Upon a killing blow, bodies fly off with the full force of the shot instead of the game's usual fixed amount. This is usually some good, believable fun, but it _does_ get a bit absurd at times.

@@ -11,6 +11,8 @@
 //    A full Redeemer blast hits in stages like stock's (RedeemerStages).
 //  - Each blast scales like HurtRadius and needs a clear line to the corpse.
 //    Hits under MinHitDamage don't count; the rest add up to GibDamage.
+//  - Blasts that don't gib a corpse push it as hard as they'd push the living
+//    (Push), where that's more than stock's fixed throw.
 //  - A corpse ignores blasts for SettleTime after it shows up, so the one
 //    that killed it doesn't count again.
 //  - Gibbing spawns the giblets, blood and sound and removes the body (see
@@ -25,7 +27,7 @@ struct Shot
 {
     var Projectile Proj;
     var vector Loc;
-    var float Damage, Radius;
+    var float Damage, Radius, Momentum;
     var class<DamageType> DamType;
 };
 
@@ -38,6 +40,73 @@ var array<float> Taken, FoundAt;
 var array<Shot> Shots;
 var array<Actor> Effects;
 var float RedeemerStages[6];    // stock's staged Redeemer blast: fractions of its radius
+
+// Full death throw (MutCorpseGibs.bFullDeathThrow): a ragdoll starts with all
+// of the killing hit's momentum (bKUseTearOffMomentum, which xPawn.PlayDying
+// reads from the damage type's defaults) instead of a fixed RagDeathVel in its
+// direction. Ragdolls start on each client, so it's set there too, on every
+// weapon damage type loaded, again ThrowRecheck later for any loaded since.
+// Defaults outlast the map, so the ones changed are noted (Thrown, in this
+// class's defaults too) and put back when it's off.
+var bool bFullDeathThrow;
+var float ThrowRecheck;
+var class<DamageType> Thrown[256];
+var int NumThrown;
+
+replication
+{
+    reliable if ( bNetInitial && Role == ROLE_Authority )
+        bFullDeathThrow;
+}
+
+simulated event PostNetBeginPlay()
+{
+    Super.PostNetBeginPlay();
+    if ( Role < ROLE_Authority )
+        SetDeathThrow();
+}
+
+// on the server: after the mutator's set bFullDeathThrow
+function InitDeathThrow(bool bOn)
+{
+    bFullDeathThrow = bOn;
+    SetDeathThrow();
+}
+
+simulated function SetDeathThrow()
+{
+    local Class C;
+    local class<DamageType> D;
+    local int i;
+
+    if ( !bFullDeathThrow )
+    {
+        for ( i = 0; i < default.NumThrown; i++ )
+            if ( default.Thrown[i] != None )
+                default.Thrown[i].default.bKUseTearOffMomentum = false;
+        default.NumThrown = 0;
+        return;
+    }
+    foreach AllObjects(class'Class', C)
+    {
+        if ( !ClassIsChildOf(C, class'WeaponDamageType') )
+            continue;
+        D = class<DamageType>(C);
+        if ( D.default.bKUseTearOffMomentum || default.NumThrown >= ArrayCount(Thrown) )
+            continue;
+        D.default.bKUseTearOffMomentum = true;
+        default.Thrown[default.NumThrown] = D;
+        default.NumThrown++;
+    }
+    if ( ThrowRecheck > 0 )
+        SetTimer(ThrowRecheck, false);
+}
+
+simulated event Timer()
+{
+    ThrowRecheck = 0;
+    SetDeathThrow();
+}
 
 
 simulated event Tick(float DeltaTime)
@@ -114,7 +183,7 @@ simulated function CheckShots()
         P = Shots[i].Proj;
         if ( P == None || P.bDeleteMe )
         {
-            Blast(Shots[i].Loc, Shots[i].Damage, Shots[i].Radius, Shots[i].DamType);
+            Blast(Shots[i].Loc, Shots[i].Damage, Shots[i].Radius, Shots[i].DamType, Shots[i].Momentum);
             Shots.Remove(i, 1);
         }
         else
@@ -123,6 +192,7 @@ simulated function CheckShots()
             Shots[i].Loc = P.Location;
             Shots[i].Damage = P.Damage;
             Shots[i].Radius = P.DamageRadius;
+            Shots[i].Momentum = P.MomentumTransfer;
         }
     }
 
@@ -137,6 +207,7 @@ simulated function CheckShots()
             Shots[i].Damage = P.Damage;
             Shots[i].Radius = P.DamageRadius;
             Shots[i].DamType = P.MyDamageType;
+            Shots[i].Momentum = P.MomentumTransfer;
         }
 }
 
@@ -164,19 +235,22 @@ simulated function CheckEffects()
     ForEach DynamicActors(class'ShockCombo', C)
         if ( IsNewEffect(C) )
             Blast(C.Location, class'ShockProjectile'.default.ComboDamage,
-                class'ShockProjectile'.default.ComboRadius, class'DamTypeShockCombo');
+                class'ShockProjectile'.default.ComboRadius, class'DamTypeShockCombo',
+                class'ShockProjectile'.default.ComboMomentumTransfer);
 
     // spawned 100 back along the flight path from where the warhead stopped
     ForEach DynamicActors(class'RedeemerExplosion', R)
         if ( IsNewEffect(R) )
             Blast(R.Location, class'RedeemerProjectile'.default.Damage,
-                class'RedeemerProjectile'.default.DamageRadius, class'DamTypeRedeemer', true);
+                class'RedeemerProjectile'.default.DamageRadius, class'DamTypeRedeemer',
+                class'RedeemerProjectile'.default.MomentumTransfer, true);
 
     // shot down: only the first, smallest stage
     ForEach DynamicActors(class'SmallRedeemerExplosion', S)
         if ( IsNewEffect(S) )
             Blast(S.Location, class'RedeemerProjectile'.default.Damage,
-                class'RedeemerProjectile'.default.DamageRadius * RedeemerStages[0], class'DamTypeRedeemer');
+                class'RedeemerProjectile'.default.DamageRadius * RedeemerStages[0], class'DamTypeRedeemer',
+                class'RedeemerProjectile'.default.MomentumTransfer);
 }
 
 // remembers an effect the first time it's seen, so it blasts once
@@ -196,20 +270,28 @@ simulated function float BlastHit(xPawn P, vector Loc, float Damage, float Radiu
     return Damage * (1 - FMax(0, (VSize(P.Location - Loc) - P.CollisionRadius) / Radius));
 }
 
-simulated function Blast(vector Loc, float Damage, float Radius, class<DamageType> DamType, optional bool bRedeemer)
+simulated function Blast(vector Loc, float Damage, float Radius, class<DamageType> DamType, float Momentum, optional bool bRedeemer)
 {
     local xPawn P;
     local float Hit;
     local int i, j;
+    local bool bGibs;
 
-    if ( DamType == None || Radius <= 0 || DamType.default.bNeverSevers || DamType.default.GibModifier <= 0 )
+    if ( DamType == None || Radius <= 0 )
         return;
+    bGibs = ( !DamType.default.bNeverSevers && DamType.default.GibModifier > 0 );
 
     for ( i = Corpses.Length - 1; i >= 0; i-- )
     {
         P = Corpses[i];
-        if ( !IsGibbable(P) || Level.TimeSeconds - FoundAt[i] < SettleTime )
+        if ( !IsGibbable(P) || Level.TimeSeconds - FoundAt[i] < SettleTime
+            || VSize(P.Location - Loc) - P.CollisionRadius >= Radius || !FastTrace(P.Location, Loc) )
             continue;
+        if ( !bGibs )
+        {
+            Push(P, Loc, Radius, Momentum);
+            continue;
+        }
         if ( bRedeemer )
         {
             // each stage is its own hit in stock, so each has to clear the minimum
@@ -220,15 +302,37 @@ simulated function Blast(vector Loc, float Damage, float Radius, class<DamageTyp
         }
         else
             Hit = BlastHit(P, Loc, Damage, Radius) * DamType.default.GibModifier;
-        if ( Hit < FMin(MinHitDamage, GibDamage) || !FastTrace(P.Location, Loc) )
-            continue;
-        Taken[i] += Hit;
-        if ( Taken[i] >= GibDamage )
+        if ( Hit >= FMin(MinHitDamage, GibDamage) )
         {
-            Gib(P, DamType, Loc);
-            RemoveCorpse(i);
+            Taken[i] += Hit;
+            if ( Taken[i] >= GibDamage )
+            {
+                Gib(P, DamType, Loc);
+                RemoveCorpse(i);
+                continue;
+            }
         }
+        Push(P, Loc, Radius, Momentum);
     }
+}
+
+// A blast's push, as HurtRadius gives the living: its momentum, falling off
+// with distance like the damage, over the pawn's mass, away from the blast.
+// Stock throws a corpse at RagDeathVel (and only where the blast was dealt,
+// so never on a client's corpse online); a harder push replaces that, with
+// stock's lift and spin.
+simulated function Push(xPawn P, vector Loc, float Radius, float Momentum)
+{
+    local vector Dir;
+    local float Speed;
+
+    if ( Momentum <= 0 || P.Mass <= 0 || P.Physics != PHYS_KarmaRagdoll )
+        return;
+    Dir = Normal(P.Location - Loc);
+    Speed = Momentum * (1 - FMax(0, (VSize(P.Location - Loc) - P.CollisionRadius) / Radius)) / P.Mass;
+    if ( Speed <= P.RagDeathVel )
+        return;
+    P.KSetSkelVel(Speed * Dir + vect(0,0,250), Normal(Dir Cross vect(0,0,1)) * -18000);
 }
 
 // Stock's full gib on death severs the spine (DoDamageFX), which hides the
@@ -274,5 +378,6 @@ defaultproperties
     RedeemerStages(3)=0.650000
     RedeemerStages(4)=0.825000
     RedeemerStages(5)=1.000000
+    ThrowRecheck=5.000000
     NetUpdateFrequency=1.000000
 }
