@@ -44,11 +44,30 @@ var float RedeemerStages[6];    // stock's staged Redeemer blast: fractions of i
 // Full death throw (MutCorpseGibs.bFullDeathThrow): a ragdoll starts with all
 // of the killing hit's momentum (bKUseTearOffMomentum, which xPawn.PlayDying
 // reads from the damage type's defaults) instead of a fixed RagDeathVel in its
-// direction. Ragdolls start on each client, so it's set there too, on every
+// direction, and without stock's extra RagDeathUpKick (150 up, unless
+// already falling), zeroed on every living xPawn each tick (FindCorpses).
+// Ragdolls start on each client, so it's set there too, on every
 // weapon damage type loaded, again ThrowRecheck later for any loaded since.
 // Defaults outlast the map, so the ones changed are noted (Thrown, in this
 // class's defaults too) and put back when it's off.
+// MaxThrowSpeed caps the shot's share of it: a new corpse whose killing hit's
+// momentum (TearOffMomentum, already over mass) is faster than that has the
+// excess taken off (CapThrow), its own movement and spin kept. Blast pushes
+// on corpses (Push) are capped the same, with or without the full throw.
 var bool bFullDeathThrow;
+var float MaxThrowSpeed;      // 0: no cap
+
+// Bullets keep corpses moving (MutCorpseGibs.bBulletsKeepMomentum): a corpse
+// hit by a bRagdollBullet damage type (Assault Rifle, Minigun and the like)
+// has its velocity set to next to nothing, plus a twitch of spin, in
+// xPawn.TakeDamage's corpse branch, the only place that flag's read, so a
+// flying body stops dead. Without the flag it's pushed as other shots push
+// one (RagShootStrength, added to its motion). Only where corpses take that
+// damage: offline and on a listen server, so only set there. Noted and put
+// back as for the death throw (Unstopped).
+var bool bBulletsKeepMomentum;
+var class<DamageType> Unstopped[64];
+var int NumUnstopped;
 var float ThrowRecheck;
 var class<DamageType> Thrown[256];
 var int NumThrown;
@@ -56,7 +75,7 @@ var int NumThrown;
 replication
 {
     reliable if ( bNetInitial && Role == ROLE_Authority )
-        bFullDeathThrow;
+        bFullDeathThrow, MaxThrowSpeed;
 }
 
 simulated event PostNetBeginPlay()
@@ -66,11 +85,14 @@ simulated event PostNetBeginPlay()
         SetDeathThrow();
 }
 
-// on the server: after the mutator's set bFullDeathThrow
-function InitDeathThrow(bool bOn)
+// on the server, from the mutator's settings
+function InitDeathThrow(bool bOn, float MaxSpeed, bool bKeepMomentum)
 {
     bFullDeathThrow = bOn;
+    MaxThrowSpeed = MaxSpeed;
+    bBulletsKeepMomentum = bKeepMomentum && Level.NetMode != NM_DedicatedServer;
     SetDeathThrow();
+    SetBulletStops();
 }
 
 simulated function SetDeathThrow()
@@ -106,6 +128,38 @@ simulated event Timer()
 {
     ThrowRecheck = 0;
     SetDeathThrow();
+    if ( Role == ROLE_Authority )
+        SetBulletStops();
+}
+
+// server side only (where corpses take damage); see bBulletsKeepMomentum
+function SetBulletStops()
+{
+    local Class C;
+    local class<DamageType> D;
+    local int i;
+
+    if ( !bBulletsKeepMomentum )
+    {
+        for ( i = 0; i < default.NumUnstopped; i++ )
+            if ( default.Unstopped[i] != None )
+                default.Unstopped[i].default.bRagdollBullet = true;
+        default.NumUnstopped = 0;
+        return;
+    }
+    foreach AllObjects(class'Class', C)
+    {
+        if ( !ClassIsChildOf(C, class'DamageType') )
+            continue;
+        D = class<DamageType>(C);
+        if ( !D.default.bRagdollBullet || default.NumUnstopped >= ArrayCount(Unstopped) )
+            continue;
+        D.default.bRagdollBullet = false;
+        default.Unstopped[default.NumUnstopped] = D;
+        default.NumUnstopped++;
+    }
+    if ( ThrowRecheck > 0 )
+        SetTimer(ThrowRecheck, false);
 }
 
 
@@ -116,10 +170,9 @@ simulated event Tick(float DeltaTime)
         Disable('Tick');
         return;
     }
+    FindCorpses();
     if ( class'GameInfo'.static.UseLowGore() )
         return;
-
-    FindCorpses();
     if ( Corpses.Length == 0 )
     {
         Shots.Length = 0;
@@ -147,13 +200,34 @@ simulated function FindCorpses()
             RemoveCorpse(i);
 
     ForEach DynamicActors(class'xPawn', P)
+    {
+        // no extra hop on top of the full throw: zeroed while they live, as
+        // xPawn.PlayDying reads it the moment they die
+        if ( bFullDeathThrow && !P.bTearOff )
+            P.RagDeathUpKick = 0;
         if ( IsGibbable(P) && FindCorpse(P) < 0 )
         {
             i = Corpses.Length;
             Corpses[i] = P;
             Taken[i] = 0;
             FoundAt[i] = Level.TimeSeconds;
+            CapThrow(P);
         }
+    }
+}
+
+// a new corpse thrown with its killing hit's full momentum: anything of that
+// over MaxThrowSpeed is taken back off, the rest of its motion left as it is
+simulated function CapThrow(xPawn P)
+{
+    local float Speed;
+
+    if ( !bFullDeathThrow || MaxThrowSpeed <= 0 || P.Physics != PHYS_KarmaRagdoll
+        || P.HitDamageType == None || !P.HitDamageType.default.bKUseTearOffMomentum )
+        return;
+    Speed = VSize(P.TearOffMomentum);
+    if ( Speed > MaxThrowSpeed )
+        P.KSetSkelVel(-Normal(P.TearOffMomentum) * (Speed - MaxThrowSpeed), vect(0,0,0), true);
 }
 
 simulated function int FindCorpse(xPawn P)
@@ -330,6 +404,8 @@ simulated function Push(xPawn P, vector Loc, float Radius, float Momentum)
         return;
     Dir = Normal(P.Location - Loc);
     Speed = Momentum * (1 - FMax(0, (VSize(P.Location - Loc) - P.CollisionRadius) / Radius)) / P.Mass;
+    if ( MaxThrowSpeed > 0 )
+        Speed = FMin(Speed, MaxThrowSpeed);
     if ( Speed <= P.RagDeathVel )
         return;
     P.KSetSkelVel(Speed * Dir + vect(0,0,250), Normal(Dir Cross vect(0,0,1)) * -18000);
@@ -379,5 +455,6 @@ defaultproperties
     RedeemerStages(4)=0.825000
     RedeemerStages(5)=1.000000
     ThrowRecheck=5.000000
+    MaxThrowSpeed=1000.000000
     NetUpdateFrequency=1.000000
 }

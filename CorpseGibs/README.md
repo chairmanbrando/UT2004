@@ -2,7 +2,7 @@
 
 Post-death but before derezzing, you can now gib corpses. After all, why not add insult to injury?
 
-## Quick Functionality Notes
+## How Goes It?
 
 - Any explosive projectile can do the job.
 - It takes 80 post-death explosive damage to trigger.
@@ -22,6 +22,6 @@ So, just do your [felony abuse of a corpse](https://www.youtube.com/watch?v=hbkz
 
 ## Settings
 
-There's only one so far:
-
-- **Full Death Throw**: Upon a killing blow, bodies fly off with the full force of the shot instead of the game's usual fixed amount. This is usually some good, believable fun, but it _does_ get a bit absurd at times.
+- **Full Death Throw**: Upon a killing blow, bodies fly off with the full force of the shot plus all of their current momentum. In stock form the game adjusts and heavily limits corpse velocity, and this... doesn't. It's usually some good, believable fun, but it _does_ get a bit absurd at times.
+- **Max Corpse Throw Speed**: Keeps the above absurdity in check by capping how fast the killing shot (or a corpse desecration) can send a body flying. For reference, the game usually imparts a 200 unit-per-second kick based on the hit direction, so a setting of 1000 means a "kick cap" of 5x stock.
+- **Bullets Don't Stop Corpses**: Assault Rifle and Minigun bullets normally stop a flying body dead in its tracks because of reasons. This only works offline and on listen servers since online clients never see bullets hit their copy of a body.
