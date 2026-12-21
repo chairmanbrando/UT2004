@@ -55,6 +55,8 @@ No armor, all damage! Or the reverse in defensive mode. Even so-called "strategi
 
 #### Accidents happen!
 
-If a dropped UDamage pickup is destroyed prematurely (e.g. the holder falls off the map or burns in lava and throws the pickup into it), the remaining time on the pickup is subtracted from its base's respawn time. The same goes for a holder who kills themselves or dies with no one to credit, since that drops nothing. Wouldn't want people jumping off the map just to avoid having the UDamage in play, would we?
+If a dropped UDamage pickup is destroyed prematurely (e.g. the holder falls off the map or burns in lava and throws the pickup into it), the remaining time on the pickup is subtracted from its base's respawn time.
+
+The same goes for a holder who kills themselves or dies with no one to credit since the UDamage isn't dropped in those cases. Wouldn't want people jumping off the map just to avoid having the UDamage in play, would we? I mean, yeah, it still goes out of play, but it does so for less time.
 
 Importantly, this little "fix" does *not* apply in Ruckus Mode or in maps that have more than one UDamage pickup base. It also doesn't affect wildcard bases as the next powerup to spawn is unknown.
