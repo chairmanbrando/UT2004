@@ -29,8 +29,8 @@ function ScoreKill(Controller Killer, Controller Killed)
             if ( n > 0 )
                 ThrowShards(Killed.Pawn, n, Amount);
         }
-        if ( X != None )
-            // Log("ArmorReward:" @ X.GetHumanReadableName() @ "died with" @ X.ShieldStrength @ "armor and" @ X.Health @ "health, threw" @ n @ "shards");
+        // if ( X != None )
+        //     Log("ArmorReward:" @ X.GetHumanReadableName() @ "died with" @ X.ShieldStrength @ "armor and" @ X.Health @ "health, threw" @ n @ "shards");
     }
     Super.ScoreKill(Killer, Killed);
 }
@@ -39,11 +39,15 @@ function ScoreKill(Controller Killer, Controller Killed)
 function ThrowShards(Pawn P, int n, int Amount)
 {
     local ArmorShardPickup S;
+    local class<ArmorShardPickup> ShardClass;
     local int i;
 
+    ShardClass = class'ArmorShardPickup';
+    if ( Mut.bQuakeColors )
+        ShardClass = class'GreenArmorShard';
     for ( i = 0; i < n; i++ )
     {
-        S = Spawn(class'ArmorShardPickup',,, P.Location);
+        S = Spawn(ShardClass,,, P.Location);
         if ( S == None )
             continue;
         S.ShieldAmount = Amount;
