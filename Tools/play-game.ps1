@@ -1,4 +1,5 @@
 # play <game> [map filter] [?Option=Value...]
+# play <map filter> [?Option=Value...]
 #
 # Starts an offline match of <game> on a random map of that type, with the
 # mutators last picked in the game's Instant Action menu (User.ini,
@@ -15,6 +16,9 @@
 #   play tdm ?Mutator=UT2026.UT2026Mutator  your own mutator list instead
 #   play idm                 DM with instagib added (also itdm, ivctf, ibr,
 #                            idom, ions; ictf is the stock Instagib CTF game)
+#   play rankin              not a game: a random map of any game type with
+#                            "rankin" in its name, played as its prefix's game
+#                            (DM-Rankin as dm, CTF-Rankin as ctf, ...)
 #
 # Run through play.cmd beside it, like build.cmd: this file isn't named
 # play.ps1 so that "play" in PowerShell finds play.cmd, which bypasses the
@@ -46,8 +50,17 @@ $Games = [ordered]@{
     gg    = @('GunGame.GunGame',               'DM')
 }
 
+# each map prefix's game for a map search (play <map filter>): the first
+# non-instagib one listed above that plays on it
+$PrefixGames = @{}
+foreach ($Key in $Games.Keys) {
+    $P = $Games[$Key][1]
+    if ($Games[$Key].Count -eq 2 -and -not $PrefixGames.ContainsKey($P)) { $PrefixGames[$P] = $Key }
+}
+
 function Show-Usage {
     Write-Host 'usage: play <game> [map filter] [?Option=Value...]'
+    Write-Host '       play <map filter> [?Option=Value...]'
     Write-Host ('games: ' + ($Games.Keys -join ', '))
 }
 
@@ -61,15 +74,29 @@ foreach ($W in $Words) {
     elseif (-not $Filter) { $Filter = $W }
     else { Show-Usage; exit 1 }
 }
-if (-not $Type -or -not $Games.Contains($Type)) { Show-Usage; exit 1 }
-$Game, $Prefix, $Instagib = $Games[$Type]
+if (-not $Type) { Show-Usage; exit 1 }
+# not a game: a map search across every game type's maps, the game picked from
+# the map found
+$Search = -not $Games.Contains($Type)
+if ($Search) {
+    if ($Filter) { Show-Usage; exit 1 }
+    $Filter = $Type
+    $Type = $null
+}
 
 if (Get-Process UT2004 -ErrorAction SilentlyContinue) {
     Write-Host 'UT2004 is already running.' -ForegroundColor Red
     exit 1
 }
 
-$Maps = @(Get-ChildItem (Join-Path $Root 'Maps') -Filter "$Prefix-*.ut2")
+if ($Search) {
+    $Maps = @(Get-ChildItem (Join-Path $Root 'Maps') -Filter '*-*.ut2' |
+        Where-Object { $PrefixGames.ContainsKey(($_.BaseName -split '-', 2)[0]) })
+}
+else {
+    $Game, $Prefix, $Instagib = $Games[$Type]
+    $Maps = @(Get-ChildItem (Join-Path $Root 'Maps') -Filter "$Prefix-*.ut2")
+}
 if ($Filter) { $Maps = @($Maps | Where-Object { $_.BaseName -like "*$Filter*" }) }
 # works in progress and test maps (WIP or TEST in the name, in capitals) only
 # when the filter asks for them
@@ -77,12 +104,21 @@ foreach ($Skip in 'WIP', 'TEST') {
     if ($Filter -notmatch "(?i)$Skip") { $Maps = @($Maps | Where-Object { $_.BaseName -cnotmatch $Skip }) }
 }
 if ($Maps.Count -eq 0) {
+    if ($Search) {
+        Write-Host "'$Filter' isn't a game, and no maps match it" -ForegroundColor Red
+        Show-Usage
+        exit 1
+    }
     $What = "$Prefix-*"
     if ($Filter) { $What += " matching '$Filter'" }
     Write-Host "no $What maps in Maps\" -ForegroundColor Red
     exit 1
 }
 $Map = ($Maps | Get-Random).BaseName
+if ($Search) {
+    $Type = $PrefixGames[($Map -split '-', 2)[0]]
+    $Game, $Prefix, $Instagib = $Games[$Type]
+}
 
 $Url = "${Map}?Game=$Game"
 if ($Options -notmatch '(?i)\?Mutator=') {
