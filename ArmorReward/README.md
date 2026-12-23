@@ -16,4 +16,4 @@ Note that in team games armor pickups are only grabble if you actually need that
 - **Armor per shard:** 1-25. Default is 5, so a body with 50 armor left throws 10 shards.
 - **Percent thrown:** How much of a fragged player's unused armor is thrown, 10-100%. Default is 100. The rest is lost.
 - **Lifespan:** Seconds shards stay after landing before fading out. Default is 8, matching dropped weapons.
-- **Quake 3 armor colors:** Makes the 100A red, the 50A yellow, and armor shards green. Off by default. (Since it's currently done by tinting rather than wholesale texture replacement, the 50A color doesn't really come through given its usual bright gold. Oh well!)
+- **Quake 3 armor colors:** Tints the outer glass portion of armor pickups based on their type: 100A red, 50A yellow, armor shards green. It's a mix of UT2004 and Q3A to show unity. Off by default.
