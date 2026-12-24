@@ -7,6 +7,8 @@
 //  tracer is its own ShotgunTracer, flown by TracerUtil.FireTracer.
 //  Shots are counted in ShotCount, not SpawnHitCount, which would make
 //  AssaultAttachment spawn its single bullet impact. Used by UT26AssaultShotgun.
+//  Each pellet splashes where it crosses water (PelletSplash), as stock's
+//  bullets do through CheckForSplash, with the inherited SplashEffect.
 //==============================================================================
 
 class ShotgunAttachment extends AssaultAttachment;
@@ -99,7 +101,7 @@ simulated function SpawnPellets()
     local vector Dir, End, HitLocation, HitNormal, TracerStart, OffhandStart;
     local Actor Other;
     local int Seed, i;
-    local bool bDual;
+    local bool bDual, bSplash;
 
     PC = Level.GetLocalPlayerController();
     if ( Instigator == None || PC == None || PC.ViewTarget == None )
@@ -113,6 +115,9 @@ simulated function SpawnPellets()
     if ( bDual )
         OffhandStart = GetTracerStart(true);
 
+    bSplash = ( !Level.bDropDetail && Level.DetailMode != DM_Low && SplashEffect != None
+        && (Instigator.PhysicsVolume == None || !Instigator.PhysicsVolume.bWaterVolume) );
+
     Dir = Normal(mHitLocation - ShotStart);
     Seed = ShotSeed;
     for ( i = 0; i < ShotPellets; i++ )
@@ -125,6 +130,8 @@ simulated function SpawnPellets()
             HitLocation = End;
         else if ( Pawn(Other) == None || Vehicle(Other) != None )
             Spawn(class'HitEffect'.static.GetHitEffect(Other, HitLocation, HitNormal),,, HitLocation, rotator(HitNormal));
+        if ( bSplash )
+            PelletSplash(HitLocation);
 
         // a new emitter per pellet: one emitter spawns its queued particles
         // all with its last settings, so a shared one drew every pellet's
@@ -132,6 +139,19 @@ simulated function SpawnPellets()
         class'TracerUtil'.static.FireTracer(Spawn(TracerClass,,, TracerStart), TracerStart, HitLocation,
             TracerSpeed, TracerPullback, TracerLength, TracerMinLifetime, TracerGrowDist);
     }
+}
+
+// WeaponAttachment.CheckForSplash, for one pellet from ShotStart to End
+simulated function PelletSplash(vector End)
+{
+    local Actor HitActor;
+    local vector HitLocation, HitNormal;
+
+    bTraceWater = true;
+    HitActor = Trace(HitLocation, HitNormal, End, ShotStart, true);
+    bTraceWater = false;
+    if ( FluidSurfaceInfo(HitActor) != None || (PhysicsVolume(HitActor) != None && PhysicsVolume(HitActor).bWaterVolume) )
+        Spawn(SplashEffect,,, HitLocation, rot(16384,0,0));
 }
 
 defaultproperties
