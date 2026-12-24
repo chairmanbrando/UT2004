@@ -16,6 +16,7 @@
 
 # ...These mutator sources.
 !/AdrenalineReward/
+!/AutoDemo/
 !/ArmorReward/
 !/CoDMode/
 !/CorpseGibs/
