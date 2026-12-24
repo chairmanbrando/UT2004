@@ -14,6 +14,8 @@ class AwardMessage extends CriticalEventPlus;
 var localized string AwardStrings[7];
 var int BelowSpree;          // added to the switch: shown a line lower
 var float BelowSpreeOffset;  // how much lower, as a fraction of the screen
+var localized string MackFlonkey;   // Flak Monkey's, this often
+var float FlonkeyChance;
 
 static function string GetString(
     optional int Switch,
@@ -27,7 +29,10 @@ static function string GetString(
     Award = Switch % default.BelowSpree;
     switch ( Award )
     {
-        case 0: return class'DMStatsScreen'.default.FlakMonkey;
+        case 0:
+            if ( FRand() < default.FlonkeyChance )
+                return default.MackFlonkey;
+            return class'DMStatsScreen'.default.FlakMonkey;
         case 1: return class'DMStatsScreen'.default.ComboWhore;
         case 2: return class'DMStatsScreen'.default.HeadHunter;
         case 3: return class'DMStatsScreen'.default.RoadRampage;
@@ -54,6 +59,8 @@ defaultproperties
 {
     BelowSpree=100
     BelowSpreeOffset=0.040000
+    MackFlonkey="Mack Flonkey!"
+    FlonkeyChance=0.050000
     AwardStrings(0)="Goober!"
     AwardStrings(1)="Hitscammer!"
     AwardStrings(2)="Charlie Don't Surf!"

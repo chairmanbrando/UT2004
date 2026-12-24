@@ -73,7 +73,9 @@
 //  Revenge (bRevenge): killing the enemy who last killed you, within
 //  RevengeSeconds of that death, gets the killer RevengeMessage. Each enemy
 //  kill notes the victim's killer and when (Killers); a revenge uses the note
-//  up, so the same death can't be avenged twice.
+//  up, so the same death can't be avenged twice. A kill under
+//  RevengeMinSeconds after that death is a trade (a projectile still in the
+//  air, both firing at once), not a revenge: it uses the note up too.
 //==============================================================================
 
 class KillCelebrationsRules extends GameRules;
@@ -144,6 +146,7 @@ struct BlastSuicide
 
 var bool bRevenge;
 var float RevengeSeconds;
+var float RevengeMinSeconds;      // sooner than this after the death is a trade
 
 struct KillerNote
 {
@@ -347,20 +350,21 @@ function bool IsEnemyKill(Controller Killer, Controller Killed)
 {
     return ( Killed.PlayerReplicationInfo.Team == None || Killed.PlayerReplicationInfo.Team != Killer.PlayerReplicationInfo.Team );
 }
-// Killed last killed Killer, within RevengeSeconds; uses that note up
+// Killed last killed Killer, within RevengeSeconds but not before
+// RevengeMinSeconds; uses that note up either way
 function bool IsRevenge(Controller Killer, Controller Killed)
 {
     local int i;
+    local float Since;
 
     for ( i = 0; i < Killers.Length; i++ )
         if ( Killers[i].Victim == Killer )
         {
-            if ( Killers[i].Killer == Killed && Level.TimeSeconds - Killers[i].Time <= RevengeSeconds )
-            {
-                Killers.Remove(i, 1);
-                return true;
-            }
-            return false;
+            Since = Level.TimeSeconds - Killers[i].Time;
+            if ( Killers[i].Killer != Killed || Since > RevengeSeconds )
+                return false;
+            Killers.Remove(i, 1);
+            return ( Since >= RevengeMinSeconds );
         }
     return false;
 }
@@ -416,12 +420,16 @@ function NoteDeath(Controller C, vector Spot)
     Deaths[i].Spot = Spot;
 }
 
-// this kill brought Killer a spree message, stock's (5 to 30) or a bomb, in
-// the awards' place: every 5th kill of a spree, which this enemy kill counted
-function bool SpreeAnnounced(Controller Killer)
+// this kill brought a spree message, in the awards' place: Killed's spree
+// ended (DeathMatch.EndSpree, to everyone; the dead pawn keeps its count), or
+// Killer's own, stock's (5 to 30) or a bomb: every 5th kill of a spree, which
+// this enemy kill counted
+function bool SpreeAnnounced(Controller Killer, Controller Killed)
 {
     local int Spree;
 
+    if ( Killed != None && Killed.Pawn != None && Killed.Pawn.GetSpree() > 4 )
+        return true;
     if ( Killer.Pawn == None )
         return false;
     Spree = Killer.Pawn.GetSpree();
@@ -470,20 +478,20 @@ function CheckAwards(Controller Killer, Controller Killed)
             {
                 AwardsShown[i].Kills[j]++;
                 if ( AwardsShown[i].Kills[j] >= AwardKills )
-                    ShowAward(Killer, i, 4 + j);
+                    ShowAward(Killer, Killed, i, 4 + j);
             }
 
     TPRI = TeamPlayerReplicationInfo(Killer.PlayerReplicationInfo);
     if ( TPRI == None )
         return;
     if ( TPRI.flakcount >= 15 )
-        ShowAward(Killer, i, 0);
+        ShowAward(Killer, Killed, i, 0);
     if ( TPRI.combocount >= 15 )
-        ShowAward(Killer, i, 1);
+        ShowAward(Killer, Killed, i, 1);
     if ( TPRI.headcount >= 15 )
-        ShowAward(Killer, i, 2);
+        ShowAward(Killer, Killed, i, 2);
     if ( TPRI.ranovercount >= 10 )
-        ShowAward(Killer, i, 3);
+        ShowAward(Killer, Killed, i, 3);
 }
 
 // Type counts for AwardTypes[j]. Some go by the weapon too (its damage type's
@@ -526,7 +534,7 @@ function int FindAwarded(PlayerReplicationInfo PRI)
 }
 
 // once per player per match; i is Killer's AwardsShown entry
-function ShowAward(Controller Killer, int i, int Award)
+function ShowAward(Controller Killer, Controller Killed, int i, int Award)
 {
     local Controller C;
     local PlayerController PC;
@@ -536,7 +544,7 @@ function ShowAward(Controller Killer, int i, int Award)
         return;
     AwardsShown[i].Bits = AwardsShown[i].Bits | (1 << Award);
     MsgSwitch = Award;
-    if ( SpreeAnnounced(Killer) )
+    if ( SpreeAnnounced(Killer, Killed) )
         MsgSwitch += class'AwardMessage'.default.BelowSpree;
 
     for ( C = Level.ControllerList; C != None; C = C.NextController )
@@ -699,4 +707,5 @@ defaultproperties
     bOops=True
     bRevenge=True
     RevengeSeconds=15.000000
+    RevengeMinSeconds=1.000000
 }
