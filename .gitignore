@@ -36,6 +36,7 @@
 
 # ...Any maps I've messed with to "improve" them.
 !/Maps/*.md
+!/Maps/CTF-ASYM-Downgrave.ut2
 !/Maps/DM-Aphrodite-2026.ut2
 
 # ...Any assets packages that may be produced.
