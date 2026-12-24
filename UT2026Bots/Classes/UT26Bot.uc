@@ -120,6 +120,16 @@
 //    the reaction time (AimDelay) and others are dropped meanwhile, then it's
 //    handled as stock. Projectile warnings already have their own delay
 //    (ReceiveProjectileWarning) and are left alone.
+//  - bHearReaction: every shot makes a noise (Instigator.MakeNoise in the
+//    fire modes), and a stock bot with no enemy that hears it takes the
+//    shooter as its enemy and picks what to do on the spot (Bot.HearNoise),
+//    often a random sidestep (FightEnemy's "Try to Duck"): so a shot from
+//    behind seems dodged the moment it's fired. Having an enemy also lets the
+//    shot's projectile warning, which comes right after, through: stock drops
+//    those for a bot with no enemy (Bot.ReceiveProjectileWarning). Here a bot
+//    with no enemy holds a heard player for the reaction time (AimDelay),
+//    dropping other noises meanwhile, then hears them as stock. A sneak shot's
+//    warning finds no enemy and is dropped. Bots with an enemy hear as stock.
 //  - bDropDownLifts: a bot at a lift's upper exit, routed down through it
 //    (upper exit, LiftCenter, lower exit), waits for the lift to be up there
 //    to ride it down (LiftCenter.SuggestMovePreparation, WaitForMover); one
@@ -260,6 +270,11 @@ var Pawn WarnShooter;   // instant-hit warning being held, its shot's direction,
 var vector WarnDir;
 var float WarnDue;
 var bool bWarnRelease;  // passing a held warning on (ReleaseWarning)
+var bool bHearReaction;
+var Pawn HeardPawn;     // heard player being held, how loud, and when it's due
+var float HeardLoudness;
+var float HeardDue;
+var bool bHearRelease;  // passing a held noise on (ReleaseNoise)
 var bool bDropDownLifts;
 var bool bCarrierAvoidance;
 struct KnownEnemy
@@ -511,6 +526,8 @@ function Tick(float DeltaTime)
     }
     if ( WarnShooter != None && Level.TimeSeconds >= WarnDue )
         ReleaseWarning();
+    if ( HeardPawn != None && Level.TimeSeconds >= HeardDue )
+        ReleaseNoise();
     if ( bCarrierAvoidance )
         WatchEnemies();
     if ( bPushableBots )
@@ -686,16 +703,49 @@ state StakeOut
     }
 }
 
+// Stock takes whoever made a heard noise as its enemy and decides what to do
+// about them on the spot (Bot.HearNoise). Here a bot with no enemy holds the
+// noise's maker for a reaction time, one at a time, then hears them as stock
+// (ReleaseNoise); noises meanwhile are dropped. Teammates' noises, which stock
+// ignores, go straight through so they can't hold up an enemy's.
 function HearNoise(float Loudness, Actor NoiseMaker)
 {
-    if ( bCarrierAvoidance && NoiseMaker != None )
+    local Pawn Maker;
+
+    if ( NoiseMaker != None )
     {
-        if ( Pawn(NoiseMaker) != None )
-            NoteEnemy(Pawn(NoiseMaker));
-        else
-            NoteEnemy(NoiseMaker.Instigator);
+        Maker = Pawn(NoiseMaker);
+        if ( Maker == None )
+            Maker = NoiseMaker.Instigator;
     }
-    Super.HearNoise(Loudness, NoiseMaker);
+    if ( bCarrierAvoidance && Maker != None && !bHearRelease )
+        NoteEnemy(Maker);
+    if ( !bHearReaction || bHearRelease || Enemy != None || Maker == None || (Maker.Controller != None && SameTeamAs(Maker.Controller)) )
+    {
+        Super.HearNoise(Loudness, NoiseMaker);
+        return;
+    }
+    if ( HeardPawn != None )
+        return;
+    HeardPawn = Maker;
+    HeardLoudness = Loudness;
+    HeardDue = Level.TimeSeconds + AimDelay();
+}
+
+// a held noise's reaction time is up: heard as stock (the pawn's its own
+// Instigator, which Bot.HearNoise takes the enemy from), if its maker's still
+// alive. States that ignore noises drop it here too.
+function ReleaseNoise()
+{
+    local Pawn Maker;
+
+    Maker = HeardPawn;
+    HeardPawn = None;
+    if ( Pawn == None || Maker.bDeleteMe || Maker.Health <= 0 )
+        return;
+    bHearRelease = true;
+    HearNoise(HeardLoudness, Maker);
+    bHearRelease = false;
 }
 
 // An enemy seen or heard: where it is now, remembered for EnemyMemory

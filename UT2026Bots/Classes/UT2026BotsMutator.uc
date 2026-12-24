@@ -73,6 +73,7 @@ var config bool bUnstickLedges;
 var config bool bAimReaction;
 var config bool bSpotReaction;
 var config bool bWarnReaction;
+var config bool bHearReaction;
 var config bool bDropDownLifts;
 var config bool bCarrierAvoidance;
 var config bool bHealBeforeDefending;
@@ -102,6 +103,7 @@ var localized string LedgesDisplayText, LedgesDescText;
 var localized string AimReactionDisplayText, AimReactionDescText;
 var localized string SpotReactionDisplayText, SpotReactionDescText;
 var localized string WarnReactionDisplayText, WarnReactionDescText;
+var localized string HearReactionDisplayText, HearReactionDescText;
 var localized string DropLiftsDisplayText, DropLiftsDescText;
 var localized string CarrierDisplayText, CarrierDescText;
 var localized string HealDefendDisplayText, HealDefendDescText;
@@ -130,7 +132,7 @@ var localized string IdleBotsOnText, IdleBotsOffText;
 function PostBeginPlay()
 {
     Super.PostBeginPlay();
-    if ( (bQuietTeamHits || bHumanDodgeTiming || bHumanJumps || bRespectUDamage || bDropFailedDodgeUps || bMinigunRange || bUnstickHovering || bIgnoreFightAdrenaline || bStayInFights || bFaceEnemyForPickups || bUnstickLedges || bAimReaction || bSpotReaction || bWarnReaction || bDropDownLifts || bCarrierAvoidance || bHealBeforeDefending || bIonPainterSky || bPushableBots || bShortRangeAR || bFlakShellBand) && class'xPawn'.default.ControllerClass == class'xBot' )
+    if ( (bQuietTeamHits || bHumanDodgeTiming || bHumanJumps || bRespectUDamage || bDropFailedDodgeUps || bMinigunRange || bUnstickHovering || bIgnoreFightAdrenaline || bStayInFights || bFaceEnemyForPickups || bUnstickLedges || bAimReaction || bSpotReaction || bWarnReaction || bHearReaction || bDropDownLifts || bCarrierAvoidance || bHealBeforeDefending || bIonPainterSky || bPushableBots || bShortRangeAR || bFlakShellBand) && class'xPawn'.default.ControllerClass == class'xBot' )
     {
         class'xPawn'.default.ControllerClass = class'UT26Bot';
         bBotClassSet = true;
@@ -187,6 +189,7 @@ function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
         UT26Bot(Other).bAimReaction = bAimReaction && ReactionPct > 0;
         UT26Bot(Other).bSpotReaction = bSpotReaction && ReactionPct > 0;
         UT26Bot(Other).bWarnReaction = bWarnReaction && ReactionPct > 0;
+        UT26Bot(Other).bHearReaction = bHearReaction && ReactionPct > 0;
         UT26Bot(Other).ReactionScale = Clamp(ReactionPct, 0, 300) / 100.0;
         UT26Bot(Other).bMultiWallDodge = PlayersMultiWallDodge();
     }
@@ -436,6 +439,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "bAimReaction", default.AimReactionDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bSpotReaction", default.SpotReactionDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bWarnReaction", default.WarnReactionDisplayText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bHearReaction", default.HearReactionDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "ReactionPct", default.ReactionPctDisplayText, 0, 1, "Text", "3;0:300");
     PlayInfo.AddSetting(default.RulesGroup, "HitscanDesirePct", default.HitscanDesireDisplayText, 0, 1, "Text", "3;0:300");
 }
@@ -467,6 +471,7 @@ static event string GetDescriptionText(string PropName)
         case "bAimReaction":        return default.AimReactionDescText;
         case "bSpotReaction":       return default.SpotReactionDescText;
         case "bWarnReaction":       return default.WarnReactionDescText;
+        case "bHearReaction":       return default.HearReactionDescText;
         case "ReactionPct":         return default.ReactionPctDescText;
         case "HitscanDesirePct":    return default.HitscanDesireDescText;
     }
@@ -545,9 +550,12 @@ defaultproperties
     bWarnReaction=True
     WarnReactionDisplayText="Bots Dodge Hitscan With Reaction Time"
     WarnReactionDescText="Hitscan shots (beams, the Lightning Gun) sometimes warn their target, and stock bots at Adept and up dodge the instant they're warned, so under a fast-firing beam they hop about nonstop. With this, they dodge only after a reaction time (the same as for aiming), and ignore further warnings meanwhile."
+    bHearReaction=True
+    HearReactionDisplayText="Bots Hear With Reaction Time"
+    HearReactionDescText="Every shot makes a noise, and a stock bot that hears one while it has no target reacts that same instant: it picks you as its target, often sidesteps at random, and can then dodge the shot, so shots from behind seem to be dodged the moment they're fired. With this, a bot reacts to hearing you only after a reaction time (the same as for aiming), so a shot at an unaware bot gets no dodge. Fights already under way carry on as usual."
     ReactionPct=100
     ReactionPctDisplayText="Bot Reaction Time (%)"
-    ReactionPctDescText="Bots' aim reaction time as a % of the built-in, 0-300. Covers aiming, noticing you and dodging hitscan. Higher makes them easier to juke, slower to spot you and slower to dodge; 0 turns all three off."
+    ReactionPctDescText="Bots' aim reaction time as a % of the built-in, 0-300. Covers aiming, noticing and hearing you, and dodging hitscan. Higher makes them easier to juke, slower to spot or hear you and slower to dodge; 0 turns all four off."
     HitscanDesirePct=125
     HitscanDesireDisplayText="Bots' Hitscan Pickup Worth (%)"
     HitscanDesireDescText="How much bots want Shock Rifle and Lightning Gun pickups, as a % of stock, 0-300. At 125 both edge past the Rocket Launcher, the most wanted of the rest. Matters when bots pick a pickup to go for, not on detours from team objectives. 100 is stock."
