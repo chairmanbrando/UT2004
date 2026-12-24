@@ -38,6 +38,7 @@
 !/Maps/*.md
 !/Maps/CTF-ASYM-Downgrave.ut2
 !/Maps/DM-Aphrodite-2026.ut2
+!/Maps/DOM-Downgrave.ut2
 
 # ...Any assets packages that may be produced.
 !/Graybox/
