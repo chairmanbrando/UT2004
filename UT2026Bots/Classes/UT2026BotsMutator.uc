@@ -513,8 +513,8 @@ defaultproperties
     FaceEnemyDisplayText="Bots Shoot On Pickup Runs"
     FaceEnemyDescText="A bot heading for a pickup mid-fight, or retreating to one, keeps facing its enemy and shooting on the way, strafing and backpedalling there. Stock bots below Godlike often turn their backs to face where they're going, and stop firing."
     bUnstickLedges=True
-    LedgesDisplayText="Bots Drop Off Sloped Edges"
-    LedgesDescText="A bot heading down to a lower level from the top of a slope too steep to walk (a dodge ramp, a slanted ledge) can't step onto it and scrapes sideways along the edge, sometimes for seconds. Once it's made no headway for 0.4 seconds, with a clear drop ahead, it's pushed off toward where it's going."
+    LedgesDisplayText="Bots Get Past Ledges And Curbs"
+    LedgesDescText="A bot heading down from the top of a slope too steep to walk (a dodge ramp, a slanted ledge) scrapes sideways along the edge, sometimes for seconds; after 0.4 seconds without headway, with a clear drop ahead, it's pushed off. A bot walking into a curb a little too tall to step up stares into it until something changes its plans; after 0.5 seconds without headway, it jumps up, double jumping if it must."
     bDropDownLifts=True
     DropLiftsDisplayText="Bots Drop Down Lift Shafts"
     DropLiftsDescText="A bot heading downstairs past a lift whose platform is below drops into the shaft and walks off at the bottom, instead of waiting at the top for the lift to come up, which some only do when someone below steps on them. Only for falls that don't hurt."

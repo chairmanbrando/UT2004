@@ -86,6 +86,15 @@
 //    until something tips it off. One that's got neither lower nor nearer to
 //    its goal in LedgeStuckTime, with nothing in its way and no walkable floor
 //    just ahead, gets pushed off toward its goal (WatchLedge). Logged.
+//    The other way, a bot walking into a curb a bit taller than it can step
+//    up (MaxStepHeight) with its goal beyond can keep walking into it,
+//    staring, if its route was judged walkable: hitting a wall on foot only
+//    gets a stock reaction for vehicles (Bot.NotifyHitWall), and the walking
+//    code just stops it. Taking damage changes its plans, which is why a shot
+//    gets it out. One that's got no nearer to its goal in CurbStuckTime,
+//    with a wall ahead above step height whose top it can jump to (a double
+//    jump if need be) and room to stand there, jumps up toward its goal
+//    (WatchCurb). Logged.
 //  - bAimReaction: stock bots aim each shot at where their target is that
 //    instant (Bot.AdjustAim), with a random error that's an angle, so up
 //    close it hardly misses: they track strafes and reversals perfectly.
@@ -222,6 +231,10 @@ var float LedgeProgress;    // nearer by this much counts as getting somewhere
 var float LedgePushZ;       // upward speed of the push off, to clear the lip
 var float LedgeCheckTime, LedgeCheckDist, LedgeCheckZ;
 var Actor LedgeGoal;
+var float CurbStuckTime;    // this long without getting nearer, against a curb, is stuck
+var float CurbProgress;     // nearer by this much counts as getting somewhere
+var float CurbCheckTime, CurbCheckDist;
+var Actor CurbGoal;
 var bool bAimReaction;
 var float ReactionScale;        // the mutator's reaction time %, as a multiplier
 var float BaseReaction, ReactionPerSkill, MinReaction;  // seconds: base - per skill, at least min
@@ -487,7 +500,10 @@ function Tick(float DeltaTime)
     if ( bUnstickHovering )
         WatchHover();
     if ( bUnstickLedges )
+    {
         WatchLedge();
+        WatchCurb();
+    }
     if ( bAimReaction )
     {
         RecordAim();
@@ -967,6 +983,112 @@ function PushOffLedge(vector Dir)
     Pawn.SetPhysics(PHYS_Falling);
 }
 
+// A bot walking (or meaning to: MoveToward running) toward a goal that, for
+// CurbStuckTime, gets no nearer to it, with a curb ahead it can jump up
+// (JumpCurb), jumps it. As WatchLedge, not when it's holding back from
+// ledges, and not when it's already at its goal.
+function WatchCurb()
+{
+    local vector ToGoal;
+    local float Dist;
+
+    if ( Pawn == None || Vehicle(Pawn) != None || Pawn.Physics != PHYS_Walking
+        || !Pawn.bCanJump || Pawn.bAvoidLedges
+        || (Pawn.Acceleration == vect(0,0,0) && !InLatentExecution(LATENT_MOVETOWARD)) )
+    {
+        CurbCheckTime = 0;
+        return;
+    }
+    if ( MoveTarget != None )
+        ToGoal = MoveTarget.Location - Pawn.Location;
+    else
+        ToGoal = Destination - Pawn.Location;
+    ToGoal.Z = 0;
+    Dist = VSize(ToGoal);
+    if ( Dist <= Pawn.CollisionRadius )
+    {
+        CurbCheckTime = 0;
+        return;
+    }
+
+    // a fresh check, a new goal, or getting somewhere: start the clock again
+    if ( CurbCheckTime == 0 || MoveTarget != CurbGoal || CurbCheckDist - Dist >= CurbProgress )
+    {
+        CurbCheckTime = Level.TimeSeconds;
+        CurbCheckDist = Dist;
+        CurbGoal = MoveTarget;
+        return;
+    }
+    if ( Level.TimeSeconds - CurbCheckTime < CurbStuckTime )
+        return;
+
+    JumpCurb(ToGoal / Dist);
+    CurbCheckTime = 0;
+}
+
+// Up the curb toward Dir, if there's one it can make: something in the way
+// just above step height, but not at the height of its best jump (a double
+// jump's, if it has one), with walkable floor on top within that reach and
+// room above it to stand. A double jump only when one won't do.
+function JumpCurb(vector Dir)
+{
+    local vector Start, End, Ahead, HitLocation, HitNormal;
+    local Actor HitActor;
+    local float Bottom, Gravity, Reach, MaxReach, Rise;
+    local bool bDouble;
+
+    Bottom = Pawn.Location.Z - Pawn.CollisionHeight;
+    Ahead = Pawn.Location + (Pawn.CollisionRadius + 24) * Dir;
+
+    // something in the way above step height
+    Start = Pawn.Location;
+    Start.Z = Bottom + Pawn.MaxStepHeight + 4;
+    End = Ahead;
+    End.Z = Start.Z;
+    if ( FastTrace(End, Start) )
+        return;
+
+    // how high its jumps get it: up at JumpZ, the double jump's second push
+    // (xPawn.DoDoubleJump) at JumpZ + MultiJumpBoost from the first's apex
+    Gravity = FMax(1, -Pawn.PhysicsVolume.Gravity.Z);
+    Reach = Square(Pawn.JumpZ) / (2 * Gravity);
+    MaxReach = Reach;
+    if ( Pawn.bCanDoubleJump && xPawn(Pawn) != None )
+        MaxReach += Square(Pawn.JumpZ + xPawn(Pawn).MultiJumpBoost) / (2 * Gravity);
+
+    // nothing in the way at that height (not a wall, or not one it can top)
+    Start.Z = Bottom + MaxReach;
+    End.Z = Start.Z;
+    if ( !FastTrace(End, Start) )
+        return;
+
+    // walkable floor on top, within reach, with room to stand
+    Start = Ahead;
+    Start.Z = Bottom + MaxReach;
+    End = Ahead;
+    End.Z = Bottom + Pawn.MaxStepHeight;
+    HitActor = Trace(HitLocation, HitNormal, End, Start, false);
+    if ( HitActor == None || HitNormal.Z < 0.7 )
+        return;
+    if ( !FastTrace(HitLocation + vect(0,0,2) * Pawn.CollisionHeight, HitLocation + vect(0,0,4)) )
+        return;
+    // the bottom of its collision has to clear the top, with a little to spare
+    Rise = HitLocation.Z - Bottom + 8;
+    if ( Rise > MaxReach )
+        return;
+    bDouble = ( Rise > Reach );
+
+    log("UT2026Bots:"@GetHumanReadableName()@"stuck at a curb at"@Pawn.Location$", jumped"$Eval(bDouble, " (double)", ""));
+    Pawn.Velocity = Pawn.GroundSpeed * Dir;
+    if ( !Pawn.DoJump(false) )
+        return;
+    if ( bDouble )
+    {
+        bNotifyApex = true;
+        bPendingDoubleJump = true;
+    }
+}
+
 function WatchHover()
 {
     local vector Kick;
@@ -1371,6 +1493,8 @@ defaultproperties
     LedgeStuckTime=0.400000
     LedgeProgress=32.000000
     LedgePushZ=150.000000
+    CurbStuckTime=0.500000
+    CurbProgress=16.000000
     ReactionScale=1.000000
     BaseReaction=0.300000
     ReactionPerSkill=0.025000
