@@ -140,6 +140,11 @@ if ($Instagib -and $Url -notmatch '(?i)[?=,]XGame\.Mut(Zoom)?InstaGib(,|\?|$)') 
     else { $Url += '?Mutator=XGame.MutInstaGib' }
 }
 
+# AutoDemo's server-side demo only records the players, their fire and what's
+# spawned in a networked game: an offline one leaves them out, so it's hosted
+# as a listen server instead (no one else can join without knowing it's up)
+if ($Url -match '(?i)[?=,]AutoDemo\.' -and $Url -notmatch '(?i)\?Listen(\?|=|$)') { $Url += '?Listen' }
+
 Write-Host "$Map ($Game)" -ForegroundColor Green
 if ($Url -match '\?Mutator=([^?]*)') {
     # Pkg.MutPkg, Pkg.PkgMutator and the like shown as just Pkg; others in full
