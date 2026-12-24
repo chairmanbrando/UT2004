@@ -6,7 +6,8 @@
         "Horiz",
         "Minigun",
         "Telefrag",
-        "Translocator"
+        "Translocator",
+        "Translocators"
     ],
     "cSpell.ignorePaths": [
         "UC Files/**"
