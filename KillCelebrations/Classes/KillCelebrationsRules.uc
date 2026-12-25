@@ -30,7 +30,8 @@
 //  than its DamageRadius (IsAboveShellReach; AirBudPawn, AirBudTime).
 //
 //  Smooch (bSmooch): an enemy killed from SmoochMeters or closer (as measured
-//  for the message, so rounded), by anything, gets both SmoochMessage.
+//  for the message, so rounded), by anything, gets both SmoochMessage. With a
+//  Lightning Gun or Sniper Rifle (IsSniperType), the killer's says something else.
 //
 //  Overkill (bOverkill): an enemy killed by a hit that took them OverkillAmount
 //  or more below zero health gets the killer OverkillMessage. Pawn.Died keeps
@@ -494,6 +495,22 @@ function CheckAwards(Controller Killer, Controller Killed)
         ShowAward(Killer, Killed, i, 3);
 }
 
+// A Lightning Gun or Sniper Rifle shot, headshots included: by the weapon its
+// damage type names, or for the classic Sniper Rifle (UTClassic, not depended
+// on here) by its damage types' names
+function bool IsSniperType(class<DamageType> Type)
+{
+    local class<WeaponDamageType> WType;
+
+    if ( Type == None )
+        return false;
+    if ( ClassIsChildOf(Type, class'DamTypeSniperShot') || ClassIsChildOf(Type, class'DamTypeSniperHeadShot')
+        || Type.Name == 'DamTypeClassicSniper' || Type.Name == 'DamTypeClassicHeadshot' )
+        return true;
+    WType = class<WeaponDamageType>(Type);
+    return ( WType != None && ClassIsChildOf(WType.default.WeaponClass, class'SniperRifle') );
+}
+
 // Type counts for AwardTypes[j]. Some go by the weapon too (its damage type's
 // WeaponClass), so a mod's own damage type for it still counts:
 //  - the assault rifle's bullets take any of its non-grenade damage types, so a
@@ -567,7 +584,7 @@ function ScoreKill(Controller Killer, Controller Killed)
     local Controller C;
     local PlayerController PC;
     local vector From;
-    local bool bMeasured, bRocketKill, bAirBudKill, bSmoochKill, bOverkillKill, bGibbedKill, bHumiliationKill, bRevengeKill;
+    local bool bMeasured, bRocketKill, bAirBudKill, bSmoochKill, bSniperSmooch, bOverkillKill, bGibbedKill, bHumiliationKill, bRevengeKill;
     local bool bCombo;
     local Actor Blast;
     local int Headshots;
@@ -628,6 +645,7 @@ function ScoreKill(Controller Killer, Controller Killed)
         {
             Meters = Round(VSize(From - Killed.Pawn.Location) / UnitsPerMeter);
             bSmoochKill = ( bSmooch && Meters <= SmoochMeters && IsEnemyKill(Killer, Killed) );
+            bSniperSmooch = ( bSmoochKill && LastHitPawn == Killed.Pawn && LastHitTime == Level.TimeSeconds && IsSniperType(LastHitType) );
         }
         for ( C = Level.ControllerList; C != None; C = C.NextController )
         {
@@ -644,7 +662,9 @@ function ScoreKill(Controller Killer, Controller Killed)
                     PC.ReceiveLocalizedMessage(class'AirBudMessage', 0, Killer.PlayerReplicationInfo);
                 if ( bHumiliationKill )
                     PC.ReceiveLocalizedMessage(class'HumiliationMessage', 0, Killer.PlayerReplicationInfo);
-                if ( bSmoochKill )
+                if ( bSniperSmooch )
+                    PC.ReceiveLocalizedMessage(class'SmoochMessage', 2, Killer.PlayerReplicationInfo);
+                else if ( bSmoochKill )
                     PC.ReceiveLocalizedMessage(class'SmoochMessage', 0, Killer.PlayerReplicationInfo);
                 if ( bOverkillKill )
                     PC.ReceiveLocalizedMessage(class'OverkillMessage', -Killed.Pawn.Health, Killer.PlayerReplicationInfo);

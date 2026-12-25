@@ -132,6 +132,7 @@ HumiliationString="Humiliation!"
 
 [SmoochMessage]
 SmoochString="Smooch!"
+SniperSmoochString="Other weapons exist, you know."
 
 [OverkillMessage]
 OverkillString="Overkill!"
