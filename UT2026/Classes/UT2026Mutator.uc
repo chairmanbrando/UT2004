@@ -13,7 +13,8 @@
 //    for everyone: ForceModelInfo. Health packs: HealthPackPlus.
 //    Hidden weapons' muzzle lights: HiddenWeaponFix. Respawn warning sparks on
 //    pickup bases: PickupSpiralInfo. Teleporters keeping your up and down
-//    aim: UT26Player.ClientSetRotation.
+//    aim: UT26Player.ClientSetRotation. Spectators' dom point colours:
+//    DomHudFix.
 //==============================================================================
 
 class UT2026Mutator extends Mutator
@@ -43,6 +44,7 @@ var config float TranslocatorSpeed;	// translocator disc speed multiplier, 1.0-2
 var config bool bWeaponStayAmmo;	// weapon stay pickups give half an ammo pickup, per player per respawn time
 var config int ArmorAbsorbPct;		// armor takes this % of every hit, Quake 3 style; 0 for stock tiers
 var config int MaxArmor;			// armor cap with flat armor (stock 150)
+var config bool bCrosshairPickupPulse; // the crosshair grows for a moment on every pickup, as stock (off: CrosshairPulseFix)
 var config bool bKDRScoreboard;     // the DM scoreboard gets KDR and damage columns (UT26ScoreBoard)
 var config bool bRicochetSnipers;   // sniper shots bounce off walls once (read by ClassicSniperFireHeavy)
 var config bool bBigStolenCombos;   // combos on someone else's shock ball are 1.5x as big (read by ShockProjectileNoBlock)
@@ -87,6 +89,7 @@ var localized string StayAmmoDisplayText, StayAmmoDescText;
 var localized string ArmorDisplayText, ArmorDescText;
 var localized string MaxArmorDisplayText, MaxArmorDescText;
 var localized string KDRDisplayText, KDRDescText;
+var localized string PickupPulseDisplayText, PickupPulseDescText;
 var localized string RicochetDisplayText, RicochetDescText;
 var localized string StolenComboDisplayText, StolenComboDescText;
 var localized string ARGrenadeSpeedDisplayText, ARGrenadeSpeedDescText;
@@ -142,6 +145,10 @@ event PostBeginPlay()
         Spawn(class'WeaponSwitchInfo');
 
     Spawn(class'HiddenWeaponFix');
+    if ( Level.Game.IsA('xDoubleDom') )
+        Spawn(class'DomHudFix');
+    if ( !bCrosshairPickupPulse )
+        Spawn(class'CrosshairPulseFix');
 
     if ( bAdrenalineSpeed )
     {
@@ -680,6 +687,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
 
     // HUD and visuals
     PlayInfo.AddSetting(default.RulesGroup, "bKDRScoreboard", default.KDRDisplayText, 0, 28, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bCrosshairPickupPulse", default.PickupPulseDisplayText, 0, 29, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "PawnGlow", default.PawnGlowDisplayText, 0, 30, "Text", "3;40:254");
     PlayInfo.AddSetting(default.RulesGroup, "bFullBrightPawns", default.FullBrightDisplayText, 0, 31, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bTeamGlow", default.TeamGlowDisplayText, 0, 32, "Check");
@@ -719,6 +727,7 @@ static event string GetDescriptionText(string PropName)
         case "bWeaponStayAmmo":         return default.StayAmmoDescText;
         case "bPickupSpirals":          return default.PickupSpiralsDescText;
         case "bKDRScoreboard":          return default.KDRDescText;
+        case "bCrosshairPickupPulse":   return default.PickupPulseDescText;
         case "PawnGlow":                return default.PawnGlowDescText;
         case "bFullBrightPawns":        return default.FullBrightDescText;
         case "bTeamGlow":               return default.TeamGlowDescText;
@@ -745,6 +754,8 @@ defaultproperties
     bAdrenalineAirControl=False
     TranslocatorSpeed=1.200000
     bQ3WeaponSwitch=True
+    PickupPulseDisplayText="HUD: Crosshair Pulse on Pickups"
+    PickupPulseDescText="The crosshair grows to twice its size and back for a moment whenever you pick something up, as stock. Off, it stays put, so a pickup mid-fight doesn't throw off your aim."
     PawnGlowDisplayText="Visuals: Player Model Minimum Brightness"
     FullBrightDisplayText="Visuals: Player Models Unaffected by Light"
     PawnGlowDescText="Minimum brightness of player models in dark areas, 40-254 (stock is 40). Change it mid-match with 'mutate brightness <number>', 'up' or 'down'."
