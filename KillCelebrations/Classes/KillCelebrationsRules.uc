@@ -28,6 +28,9 @@
 //  Air Bud (bAirBud): the same for a flak shell (AirBudMessage). Its blast
 //  reaches FlakShellRadius, which FlakShell.Explode passes HurtRadius rather
 //  than its DamageRadius (IsAboveShellReach; AirBudPawn, AirBudTime).
+//  Rocketboy (bRocketboy): an enemy killed by a rocket (the killing hit's
+//  damage type, as noted by NetDamage) from RocketboyMeters or farther, as
+//  measured for the message, gets the killer RocketboyMessage.
 //
 //  Smooch (bSmooch): an enemy killed from SmoochMeters or closer (as measured
 //  for the message, so rounded), by anything, gets both SmoochMessage. With a
@@ -61,10 +64,15 @@
 //  or launched) at NiceComboSpeed or more, in any direction, gets the killer
 //  NiceComboMessage. The combo is instant, so ScoreKill sees the killer as
 //  they were when they fired.
-//  Worth it (bWorthIt): if the combo killed its maker too, they get "Worth
-//  it!" (NiceComboMessage switch 1) instead, however fast they were.
+//  Worth it (bWorthIt): if the combo killed its maker too, and they were
+//  going fast enough for a nice combo (NiceComboSpeed, in the air), they get
+//  "Worth it!" (NiceComboMessage switch 1) instead.
 //  Oops (bOops): any other blast (a rocket's, a flak shell's, a grenade's...)
-//  that killed an enemy and its maker too gets them OopsMessage.
+//  that killed an enemy and its maker too gets them OopsMessage, and so does
+//  a combo that did, made too slowly for "Worth it!".
+//  The maker's speed is taken at both notes, as either can come first: the
+//  enemy's death (their pawn's gone if they died first) and their own
+//  (dying adds no knockback, so it's still their speed when they fired).
 //  A blast is the actor whose HurtRadius is running (bHurtEntry), which it is
 //  through every TakeDamage, so ScoreKill can find it (FindBlast). It reaches
 //  the killer before or after their victims, in no set order, so blast kills
@@ -125,6 +133,8 @@ var Pawn HeadshotPawn;          // the last headshot hit, and when
 var float HeadshotTime;
 var bool bNiceCombo;
 var int NiceComboSpeed;
+var bool bRocketboy;
+var int RocketboyMeters;
 var bool bWorthIt;
 var bool bOops;
 var Pawn ComboPawn;             // the last shock combo hit, and when
@@ -135,7 +145,7 @@ struct BlastKill
     var Controller Killer;
     var Actor Blast;
     var bool bCombo;            // a shock combo's
-    var bool bNice;             // Nice combo speed
+    var bool bFast;             // Killer was at nice combo speed
     var bool bSuicide;          // the blast killed Killer too
 };
 
@@ -143,6 +153,7 @@ struct BlastSuicide
 {
     var Controller C;
     var Actor Blast;
+    var bool bFast;             // C was at nice combo speed
 };
 
 var bool bRevenge;
@@ -258,10 +269,11 @@ function bool IsComboDeath(Controller Killed)
     return ( ComboPawn != None && ComboPawn == Killed.Pawn && ComboTime == Level.TimeSeconds );
 }
 
-// Killer is in the air and moving fast, in any direction
+// Killer is in the air and moving fast, in any direction (with or without
+// bNiceCombo: "Worth it!" needs it too)
 function bool IsNiceComboSpeed(Controller Killer)
 {
-    return ( bNiceCombo && xPawn(Killer.Pawn) != None && Killer.Pawn.Physics == PHYS_Falling
+    return ( Killer != None && xPawn(Killer.Pawn) != None && Killer.Pawn.Physics == PHYS_Falling
         && VSize(Killer.Pawn.Velocity) >= NiceComboSpeed );
 }
 
@@ -280,7 +292,7 @@ function Actor FindBlast()
 
 // one blast hurts everyone in range in no set order, so whether the killer
 // died of it too is matched as each is noted, and sent a tick later
-function NoteBlastKill(Controller Killer, Actor Blast, bool bCombo, bool bNice)
+function NoteBlastKill(Controller Killer, Actor Blast, bool bCombo, bool bFast)
 {
     local int i, j;
 
@@ -289,14 +301,17 @@ function NoteBlastKill(Controller Killer, Actor Blast, bool bCombo, bool bNice)
     BlastKills[i].Killer = Killer;
     BlastKills[i].Blast = Blast;
     BlastKills[i].bCombo = bCombo;
-    BlastKills[i].bNice = bNice;
+    BlastKills[i].bFast = bFast;
     for ( j = 0; j < BlastSuicides.Length; j++ )
         if ( BlastSuicides[j].C == Killer && BlastSuicides[j].Blast == Blast )
+        {
             BlastKills[i].bSuicide = true;
+            BlastKills[i].bFast = BlastKills[i].bFast || BlastSuicides[j].bFast;
+        }
     BlastNoteTime = Level.TimeSeconds;
 }
 
-function NoteBlastSuicide(Controller C, Actor Blast)
+function NoteBlastSuicide(Controller C, Actor Blast, bool bFast)
 {
     local int i;
 
@@ -304,9 +319,13 @@ function NoteBlastSuicide(Controller C, Actor Blast)
     BlastSuicides.Length = i + 1;
     BlastSuicides[i].C = C;
     BlastSuicides[i].Blast = Blast;
+    BlastSuicides[i].bFast = bFast;
     for ( i = 0; i < BlastKills.Length; i++ )
         if ( BlastKills[i].Killer == C && BlastKills[i].Blast == Blast )
+        {
             BlastKills[i].bSuicide = true;
+            BlastKills[i].bFast = BlastKills[i].bFast || bFast;
+        }
     BlastNoteTime = Level.TimeSeconds;
 }
 
@@ -325,14 +344,14 @@ function Tick(float DeltaTime)
         if ( BlastKills[i].Killer == None )
             continue;
         MsgClass = class'NiceComboMessage';
-        if ( BlastKills[i].bSuicide && BlastKills[i].bCombo && bWorthIt )
+        if ( BlastKills[i].bSuicide && BlastKills[i].bCombo && BlastKills[i].bFast && bWorthIt )
             MsgSwitch = 1;
-        else if ( BlastKills[i].bSuicide && !BlastKills[i].bCombo && bOops )
+        else if ( BlastKills[i].bSuicide && bOops )
         {
             MsgClass = class'OopsMessage';
             MsgSwitch = 0;
         }
-        else if ( BlastKills[i].bNice )
+        else if ( !BlastKills[i].bSuicide && BlastKills[i].bCombo && BlastKills[i].bFast && bNiceCombo )
             MsgSwitch = 0;
         else
             continue;
@@ -585,6 +604,7 @@ function ScoreKill(Controller Killer, Controller Killed)
     local PlayerController PC;
     local vector From;
     local bool bMeasured, bRocketKill, bAirBudKill, bSmoochKill, bSniperSmooch, bOverkillKill, bGibbedKill, bHumiliationKill, bRevengeKill;
+    local bool bRocketboyKill;
     local bool bCombo;
     local Actor Blast;
     local int Headshots;
@@ -607,7 +627,7 @@ function ScoreKill(Controller Killer, Controller Killed)
         if ( IsEnemyKill(Killer, Killed) )
         {
             bCombo = IsComboDeath(Killed);
-            if ( (bCombo && (bNiceCombo || bWorthIt)) || (!bCombo && bOops) )
+            if ( (bCombo && (bNiceCombo || bWorthIt)) || bOops )
             {
                 Blast = FindBlast();
                 if ( Blast != None )
@@ -632,7 +652,7 @@ function ScoreKill(Controller Killer, Controller Killed)
     {
         Blast = FindBlast();
         if ( Blast != None )
-            NoteBlastSuicide(Killed, Blast);
+            NoteBlastSuicide(Killed, Blast, IsComboDeath(Killed) && IsNiceComboSpeed(Killed));
     }
     RocketmanPawn = None;
     AirBudPawn = None;
@@ -646,6 +666,8 @@ function ScoreKill(Controller Killer, Controller Killed)
             Meters = Round(VSize(From - Killed.Pawn.Location) / UnitsPerMeter);
             bSmoochKill = ( bSmooch && Meters <= SmoochMeters && IsEnemyKill(Killer, Killed) );
             bSniperSmooch = ( bSmoochKill && LastHitPawn == Killed.Pawn && LastHitTime == Level.TimeSeconds && IsSniperType(LastHitType) );
+            bRocketboyKill = ( bRocketboy && Meters >= RocketboyMeters && IsEnemyKill(Killer, Killed) && LastHitPawn == Killed.Pawn
+                && LastHitTime == Level.TimeSeconds && ClassIsChildOf(LastHitType, class'DamTypeRocket') );
         }
         for ( C = Level.ControllerList; C != None; C = C.NextController )
         {
@@ -658,6 +680,8 @@ function ScoreKill(Controller Killer, Controller Killed)
                     PC.ReceiveLocalizedMessage(class'KillDistanceMessage', Meters + 1, Killer.PlayerReplicationInfo, Killed.PlayerReplicationInfo);
                 if ( bRocketKill )
                     PC.ReceiveLocalizedMessage(class'RocketmanMessage', 0, Killer.PlayerReplicationInfo);
+                if ( bRocketboyKill )
+                    PC.ReceiveLocalizedMessage(class'RocketboyMessage', 0, Killer.PlayerReplicationInfo);
                 if ( bAirBudKill )
                     PC.ReceiveLocalizedMessage(class'AirBudMessage', 0, Killer.PlayerReplicationInfo);
                 if ( bHumiliationKill )
@@ -723,6 +747,8 @@ defaultproperties
     bGibbed=True
     bNiceCombo=True
     NiceComboSpeed=790
+    bRocketboy=True
+    RocketboyMeters=50
     bWorthIt=True
     bOops=True
     bRevenge=True

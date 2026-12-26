@@ -14,13 +14,16 @@
 //    (KillCelebrationsRules, RocketmanMessage).
 //  - Air Bud (bAirBud): "Air Bud!" in green, the same for a flak shell
 //    (AirBudMessage).
+//  - Rocketboy (bRocketboy): "Rocketboy!" for a rocket kill from
+//    RocketboyMeters or farther (RocketboyMessage).
 //  - Nice combo (bNiceCombo): "Nice combo!" in purple for a shock combo kill
 //    while in the air and moving at NiceComboSpeed or more in any direction
 //    (KillCelebrationsRules, NiceComboMessage).
-//  - Worth it (bWorthIt): "Worth it!" instead for a shock combo kill that
-//    killed its maker too, at any speed.
+//  - Worth it (bWorthIt): "Worth it!" instead for a nice combo kill that
+//    killed its maker too.
 //  - Oops (bOops): "Oops..." for any other blast (rocket, flak shell,
-//    grenade...) that killed an enemy and its maker too (OopsMessage).
+//    grenade, a combo made too slowly for "Worth it!") that killed an enemy
+//    and its maker too (OopsMessage).
 //  - Bombs (bBombs): "35-Bomb!" and so on, every 5 kills in a spree past
 //    Wicked Sick (SpreeBombMessage).
 //  - Humiliation (bHumiliation): "Humiliation!" in gold for a Shield Gun kill
@@ -51,6 +54,8 @@ var config bool bHumiliation;
 var config bool bBombs;
 var config bool bRocketman;
 var config bool bAirBud;
+var config bool bRocketboy;
+var config int RocketboyMeters;
 var config bool bNiceCombo;
 var config int NiceComboSpeed;
 var config bool bWorthIt;
@@ -68,6 +73,7 @@ var localized string HumiliationText, HumiliationDesc, BombsText, BombsDesc;
 var localized string RocketmanText, RocketmanDesc, AirBudText, AirBudDesc,NiceComboText, NiceComboDesc, NiceComboSpeedText, NiceComboSpeedDesc, WorthItText, WorthItDesc, OopsText, OopsDesc, SmoochText, SmoochDesc;
 var localized string OverkillText, OverkillDesc, OverkillAmountText, OverkillAmountDesc, GibbedText, GibbedDesc;
 var localized string RevengeText, RevengeDesc, RevengeSecondsText, RevengeSecondsDesc;
+var localized string RocketboyText, RocketboyDesc, RocketboyMetersText, RocketboyMetersDesc;
 
 function PostBeginPlay()
 {
@@ -90,6 +96,8 @@ function PostBeginPlay()
     G.bBombs = bBombs;
     G.bRocketman = bRocketman;
     G.bAirBud = bAirBud;
+    G.bRocketboy = bRocketboy;
+    G.RocketboyMeters = RocketboyMeters;
     G.bNiceCombo = bNiceCombo;
     G.NiceComboSpeed = NiceComboSpeed;
     G.bWorthIt = bWorthIt;
@@ -115,6 +123,8 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "bAwards", default.AwardsText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bRocketman", default.RocketmanText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bAirBud", default.AirBudText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bRocketboy", default.RocketboyText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "RocketboyMeters", default.RocketboyMetersText, 0, 1, "Text", "3;1:999");
     PlayInfo.AddSetting(default.RulesGroup, "bNiceCombo", default.NiceComboText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "NiceComboSpeed", default.NiceComboSpeedText, 0, 1, "Text", "4;0:9999");
     PlayInfo.AddSetting(default.RulesGroup, "bWorthIt", default.WorthItText, 0, 1, "Check");
@@ -139,6 +149,8 @@ static event string GetDescriptionText(string PropName)
         case "bAwards":         return default.AwardsDesc;
         case "bRocketman":      return default.RocketmanDesc;
         case "bAirBud":         return default.AirBudDesc;
+        case "bRocketboy":      return default.RocketboyDesc;
+        case "RocketboyMeters": return default.RocketboyMetersDesc;
         case "bNiceCombo":      return default.NiceComboDesc;
         case "NiceComboSpeed":  return default.NiceComboSpeedDesc;
         case "bWorthIt":        return default.WorthItDesc;
@@ -163,6 +175,8 @@ defaultproperties
     bAwards=True
     bRocketman=True
     bAirBud=True
+    bRocketboy=True
+    RocketboyMeters=50
     bNiceCombo=True
     NiceComboSpeed=790
     bWorthIt=True
@@ -186,15 +200,19 @@ defaultproperties
     RocketmanText="Rocketman Kills"
     RocketmanDesc="'Rocketman!' for killing an enemy with a rocket while they're in the air. They must be too high for a rocket hitting the floor below them to have reached them (about 3.4m), so it takes a direct hit or a wall beside them."
     AirBudText="Air Bud Kills"
+    RocketboyText="Rocketboy Kills"
+    RocketboyDesc="'Rocketboy!' for killing an enemy with a rocket from far away."
+    RocketboyMetersText="Rocketboy Distance"
+    RocketboyMetersDesc="How far away, in meters, a rocket kill must be for 'Rocketboy!'."
     AirBudDesc="'Air Bud!' for killing an enemy with a flak shell while they're in the air. As with 'Rocketman!', a shell hitting the floor below them can't count."
     NiceComboText="Nice Combo Kills"
     NiceComboDesc="'Nice combo!' for a shock combo kill while you're in the air and moving fast."
     NiceComboSpeedText="Nice Combo Speed"
     NiceComboSpeedDesc="How fast you must be moving, in any direction, for 'Nice combo!'. Running is 440."
     WorthItText="Worth It Kills"
-    WorthItDesc="'Worth it!' for a shock combo that kills an enemy and you too."
+    WorthItDesc="'Worth it!' for a nice combo (in the air and moving fast) that kills an enemy and you too."
     OopsText="Oops Kills"
-    OopsDesc="'Oops...' for any other blast, like a rocket or flak shell, that kills an enemy and you too."
+    OopsDesc="'Oops...' for any other blast, like a rocket, a flak shell or a slow shock combo, that kills an enemy and you too."
     BombsText="Spree Bombs"
     BombsDesc="'35-Bomb!', '40-Bomb!' and so on, every 5 kills in a spree past Wicked Sick, where the stock spree messages stop."
     HumiliationText="Humiliation Kills"
@@ -213,6 +231,6 @@ defaultproperties
     RevengeSecondsDesc="How many seconds after your death you have to kill your killer for 'Revenge!'."
     GroupName="KillCelebrations"
     FriendlyName="Kill Celebrations"
-    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Air Bud!', 'Nice combo!', 'Humiliation!', 'Smooch!', 'Overkill!', 'Gibbed!', 'Revenge!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
+    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Rocketboy!', 'Air Bud!', 'Nice combo!', 'Humiliation!', 'Smooch!', 'Overkill!', 'Gibbed!', 'Revenge!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
     bAddToServerPackages=True
 }

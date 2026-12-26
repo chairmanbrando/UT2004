@@ -13,9 +13,13 @@ A meter is set as 52.5 Unreal units based on some internet post. I don't know ho
 
 ## Rocketman!
 
-Kill an enemy with a rocket while they're in the air and you get a **Rocketman!** message, shown like the sniper's "Head Shot!!".
+Kill an enemy with a rocket while they're in the air and you get a red **Rocketman!** message, shown like the sniper's "Head Shot!!".
 
 Your victim must be high enough that a rocket hitting the floor below them couldn't have reached them: their feet about 3.4m (176 units) up, for a rocket's 220-unit blast. Thus, it takes a direct hit or one on a wall beside them.
+
+## Rocketboy!
+
+Kill an enemy with a rocket from 50m or farther away and you get a red **Rocketboy!** message.
 
 ## Air Bud!
 
@@ -25,11 +29,11 @@ The same, but with a flak shell: kill an airborne enemy with one and you get a g
 
 Kill an enemy with a shock combo while you're in the air and moving at 790 units per second or more in any direction, and you get a purple **Nice combo!** message.
 
-Bonus: If your combo kills you too, you get **Worth it!** instead.
+Bonus: If your nice combo kills you too, you get **Worth it!** instead.
 
 ## Oops...
 
-Kill an enemy with a rocket, flak shell, grenade, or any other blast that also kills you and you get a grey **Oops...** message. A shock combo that does this takes effort, so it gets **Worth it!** instead.
+Kill an enemy with an explosion that also kills you and you get a grey **Oops...** message.
 
 ## Humiliation!
 
@@ -116,6 +120,9 @@ Every message this mutator adds can be reworded too. Make a `KillCelebrations.in
 ~~~ini
 [RocketmanMessage]
 RocketmanString="Fly, you fool!"
+
+[RocketboyMessage]
+RocketboyString="Rocketboy!"
 
 [AirBudMessage]
 AirBudString="Air Bud!"
