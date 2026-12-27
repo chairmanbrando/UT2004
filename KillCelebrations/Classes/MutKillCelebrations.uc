@@ -16,6 +16,8 @@
 //    (AirBudMessage).
 //  - Rocketboy (bRocketboy): "Rocketboy!" for a rocket kill from
 //    RocketboyMeters or farther (RocketboyMessage).
+//  - Help bro (bHelpBro): "Thanks I Could Help, Bro!" in light blue for one
+//    Lightning Gun shot that kills two or more enemies (HelpBroMessage).
 //  - Nice combo (bNiceCombo): "Nice combo!" in purple for a shock combo kill
 //    while in the air and moving at NiceComboSpeed or more in any direction
 //    (KillCelebrationsRules, NiceComboMessage).
@@ -56,6 +58,7 @@ var config bool bRocketman;
 var config bool bAirBud;
 var config bool bRocketboy;
 var config int RocketboyMeters;
+var config bool bHelpBro;
 var config bool bNiceCombo;
 var config int NiceComboSpeed;
 var config bool bWorthIt;
@@ -74,6 +77,7 @@ var localized string RocketmanText, RocketmanDesc, AirBudText, AirBudDesc,NiceCo
 var localized string OverkillText, OverkillDesc, OverkillAmountText, OverkillAmountDesc, GibbedText, GibbedDesc;
 var localized string RevengeText, RevengeDesc, RevengeSecondsText, RevengeSecondsDesc;
 var localized string RocketboyText, RocketboyDesc, RocketboyMetersText, RocketboyMetersDesc;
+var localized string HelpBroText, HelpBroDesc;
 
 function PostBeginPlay()
 {
@@ -98,6 +102,7 @@ function PostBeginPlay()
     G.bAirBud = bAirBud;
     G.bRocketboy = bRocketboy;
     G.RocketboyMeters = RocketboyMeters;
+    G.bHelpBro = bHelpBro;
     G.bNiceCombo = bNiceCombo;
     G.NiceComboSpeed = NiceComboSpeed;
     G.bWorthIt = bWorthIt;
@@ -125,6 +130,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "bAirBud", default.AirBudText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bRocketboy", default.RocketboyText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "RocketboyMeters", default.RocketboyMetersText, 0, 1, "Text", "3;1:999");
+    PlayInfo.AddSetting(default.RulesGroup, "bHelpBro", default.HelpBroText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bNiceCombo", default.NiceComboText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "NiceComboSpeed", default.NiceComboSpeedText, 0, 1, "Text", "4;0:9999");
     PlayInfo.AddSetting(default.RulesGroup, "bWorthIt", default.WorthItText, 0, 1, "Check");
@@ -151,6 +157,7 @@ static event string GetDescriptionText(string PropName)
         case "bAirBud":         return default.AirBudDesc;
         case "bRocketboy":      return default.RocketboyDesc;
         case "RocketboyMeters": return default.RocketboyMetersDesc;
+        case "bHelpBro":        return default.HelpBroDesc;
         case "bNiceCombo":      return default.NiceComboDesc;
         case "NiceComboSpeed":  return default.NiceComboSpeedDesc;
         case "bWorthIt":        return default.WorthItDesc;
@@ -177,6 +184,7 @@ defaultproperties
     bAirBud=True
     bRocketboy=True
     RocketboyMeters=50
+    bHelpBro=True
     bNiceCombo=True
     NiceComboSpeed=790
     bWorthIt=True
@@ -203,6 +211,8 @@ defaultproperties
     RocketboyText="Rocketboy Kills"
     RocketboyDesc="'Rocketboy!' for killing an enemy with a rocket from far away."
     RocketboyMetersText="Rocketboy Distance"
+    HelpBroText="Help Bro Kills"
+    HelpBroDesc="'Thanks I Could Help, Bro!' for one Lightning Gun shot that kills two or more enemies, with its beam, its branches or both."
     RocketboyMetersDesc="How far away, in meters, a rocket kill must be for 'Rocketboy!'."
     AirBudDesc="'Air Bud!' for killing an enemy with a flak shell while they're in the air. As with 'Rocketman!', a shell hitting the floor below them can't count."
     NiceComboText="Nice Combo Kills"
@@ -231,6 +241,6 @@ defaultproperties
     RevengeSecondsDesc="How many seconds after your death you have to kill your killer for 'Revenge!'."
     GroupName="KillCelebrations"
     FriendlyName="Kill Celebrations"
-    Description="Celebrates kills: how far away your victim or killer was, 'Rocketman!', 'Rocketboy!', 'Air Bud!', 'Nice combo!', 'Humiliation!', 'Smooch!', 'Overkill!', 'Gibbed!', 'Revenge!', and a headshot count. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
+    Description="Celebrates kills, stupid deaths, and various other details. Details: https://github.com/chairmanbrando/UT2004/blob/main/KillCelebrations/README.md"
     bAddToServerPackages=True
 }

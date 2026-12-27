@@ -31,6 +31,10 @@
 //  Rocketboy (bRocketboy): an enemy killed by a rocket (the killing hit's
 //  damage type, as noted by NetDamage) from RocketboyMeters or farther, as
 //  measured for the message, gets the killer RocketboyMessage.
+//  Help bro (bHelpBro): one Lightning Gun shot (IsLightningType) that kills
+//  two or more enemies, by its beam, its branches or both, gets the killer
+//  HelpBroMessage. A shot is traced all at once, so its kills come in one
+//  tick: they're counted (ZapKills, ZapNoteTime) and sent the tick after.
 //
 //  Smooch (bSmooch): an enemy killed from SmoochMeters or closer (as measured
 //  for the message, so rounded), by anything, gets both SmoochMessage. With a
@@ -137,6 +141,7 @@ var bool bRocketboy;
 var int RocketboyMeters;
 var bool bWorthIt;
 var bool bOops;
+var bool bHelpBro;
 var Pawn ComboPawn;             // the last shock combo hit, and when
 var float ComboTime;
 
@@ -172,6 +177,15 @@ var array<KillerNote> Killers;            // each player's last enemy killer, an
 var array<BlastKill> BlastKills;        // this tick's blast kills of enemies,
 var array<BlastSuicide> BlastSuicides;  // and players killed by their own blast
 var float BlastNoteTime;
+
+struct ZapKill
+{
+    var Controller Killer;
+    var int Kills;
+};
+
+var array<ZapKill> ZapKills;           // this tick's Lightning Gun kills of enemies
+var float ZapNoteTime;
 
 function int NetDamage(int OriginalDamage, int Damage, Pawn Injured, Pawn InstigatedBy, vector HitLocation, out vector Momentum, class<DamageType> DamageType)
 {
@@ -329,6 +343,44 @@ function NoteBlastSuicide(Controller C, Actor Blast, bool bFast)
     BlastNoteTime = Level.TimeSeconds;
 }
 
+// one of this tick's Lightning Gun kills of an enemy, by Killer
+function NoteZapKill(Controller Killer)
+{
+    local int i;
+
+    for ( i = 0; i < ZapKills.Length; i++ )
+        if ( ZapKills[i].Killer == Killer )
+            break;
+    if ( i == ZapKills.Length )
+    {
+        ZapKills.Length = i + 1;
+        ZapKills[i].Killer = Killer;
+    }
+    ZapKills[i].Kills++;
+    ZapNoteTime = Level.TimeSeconds;
+}
+
+// last tick's Lightning Gun shots that killed two or more enemies
+function SendZapKills()
+{
+    local int i;
+    local Controller C;
+    local PlayerController PC;
+
+    for ( i = 0; i < ZapKills.Length; i++ )
+    {
+        if ( ZapKills[i].Killer == None || ZapKills[i].Kills < 2 )
+            continue;
+        for ( C = Level.ControllerList; C != None; C = C.NextController )
+        {
+            PC = PlayerController(C);
+            if ( PC != None && (PC == ZapKills[i].Killer || IsWatching(PC, ZapKills[i].Killer)) )
+                PC.ReceiveLocalizedMessage(class'HelpBroMessage', ZapKills[i].Kills, ZapKills[i].Killer.PlayerReplicationInfo);
+        }
+    }
+    ZapKills.Length = 0;
+}
+
 function Tick(float DeltaTime)
 {
     local int i;
@@ -337,6 +389,8 @@ function Tick(float DeltaTime)
     local class<LocalMessage> MsgClass;
     local int MsgSwitch;
 
+    if ( ZapKills.Length > 0 && ZapNoteTime != Level.TimeSeconds )
+        SendZapKills();
     if ( BlastNoteTime == Level.TimeSeconds || (BlastKills.Length == 0 && BlastSuicides.Length == 0) )
         return;
     for ( i = 0; i < BlastKills.Length; i++ )
@@ -530,6 +584,13 @@ function bool IsSniperType(class<DamageType> Type)
     return ( WType != None && ClassIsChildOf(WType.default.WeaponClass, class'SniperRifle') );
 }
 
+// a Lightning Gun shot, headshots included: IsSniperType without the classic
+// Sniper Rifle, which hits only one
+function bool IsLightningType(class<DamageType> Type)
+{
+    return ( IsSniperType(Type) && Type.Name != 'DamTypeClassicSniper' && Type.Name != 'DamTypeClassicHeadshot' );
+}
+
 // Type counts for AwardTypes[j]. Some go by the weapon too (its damage type's
 // WeaponClass), so a mod's own damage type for it still counts:
 //  - the assault rifle's bullets take any of its non-grenade damage types, so a
@@ -626,6 +687,8 @@ function ScoreKill(Controller Killer, Controller Killed)
             && ClassIsChildOf(LastHitType, class'DamTypeShieldImpact') && IsEnemyKill(Killer, Killed) );
         if ( IsEnemyKill(Killer, Killed) )
         {
+            if ( bHelpBro && LastHitPawn == Killed.Pawn && LastHitTime == Level.TimeSeconds && IsLightningType(LastHitType) )
+                NoteZapKill(Killer);
             bCombo = IsComboDeath(Killed);
             if ( (bCombo && (bNiceCombo || bWorthIt)) || bOops )
             {
@@ -749,6 +812,7 @@ defaultproperties
     NiceComboSpeed=790
     bRocketboy=True
     RocketboyMeters=50
+    bHelpBro=True
     bWorthIt=True
     bOops=True
     bRevenge=True
