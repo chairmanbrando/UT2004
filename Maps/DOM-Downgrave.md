@@ -2,7 +2,7 @@
 
 #### Original: DM-CBP1-Downgrave by Sidney "Clawfist" Rauchberger
 
-Following the rousing success of my asymmetric CTF version, I figured I'd give DOM a shot.
+Following the _rousing_ success of my asymmetric CTF version, I figured I'd give DOM a shot.
 
 ## Changes from CTF
 
@@ -16,4 +16,4 @@ The _stuff_ I did to the DM version to make it CTF all remain in place for the m
 
 ## Known Issues
 
- With stock behavior bots don't ever seem to go for the UDamage even though I pathed to it. The UDamage is ~2200 units away (as the crow flies) from the Red point, and this means its outside of their consideration if the point needs defending or retaking. And since that's more or less constant, they leave it alone.
+With stock behavior bots don't ever seem to go for the UDamage even though I pathed to it. The UDamage is ~2200 units away (as the crow flies) from the Red point, and this means its outside of their consideration if the point needs defending or retaking. And since that's more or less constant, they leave it alone.
