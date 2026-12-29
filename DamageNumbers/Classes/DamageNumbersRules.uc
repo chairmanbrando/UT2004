@@ -11,6 +11,8 @@
 //  included: health goes below 0.
 //  Landing on someone's head (Pawn.BaseChange: Crushed damage, from the pawn
 //  landing) is flagged as a stomp, which sounds a boing instead of the hit.
+//  A flak shell's direct hit around the head (IsShellHeadHit) is flagged as
+//  a bonk, which sounds a bonk instead.
 //==============================================================================
 
 class DamageNumbersRules extends GameRules;
@@ -26,6 +28,7 @@ struct LastHit
     var vector HitLoc;          // where it was hit (the overlay's sight check)
     var byte Kind;              // DamageNumbersOverlay's colour: 1 UDamage, 2 defensive UDamage
     var bool bStomp;            // landed on the target's head
+    var bool bBonk;             // a flak shell's direct hit on the target
 };
 var array<LastHit> LastHits;
 
@@ -39,6 +42,7 @@ struct HitTotal
     var vector HitLoc;
     var byte Kind;
     var bool bStomp;
+    var bool bBonk;
 };
 var array<HitTotal> Totals;
 
@@ -49,18 +53,45 @@ var array<DamageNumbersInfo> DamageNumbersInfos;
 // package; checked once, at the first hit.
 var bool bCheckedDefensiveUDamage, bDefensiveUDamage;
 
+var float BonkHeadScale;    // how much bigger than a headshot's the head is for a bonk
+
 function int NetDamage( int OriginalDamage, int Damage, pawn injured, pawn instigatedBy, vector HitLocation, out vector Momentum, class<DamageType> DamageType )
 {
     if ( NextGameRules != None )
         Damage = NextGameRules.NetDamage( OriginalDamage,Damage,injured,instigatedBy,HitLocation,Momentum,DamageType );
 
-    NoteHit(injured, instigatedBy, Damage, HitLocation, ClassIsChildOf(DamageType, class'Crushed'));
+    NoteHit(injured, instigatedBy, Damage, HitLocation, ClassIsChildOf(DamageType, class'Crushed'),
+        ClassIsChildOf(DamageType, class'DamTypeFlakShell') && IsShellHeadHit(injured));
     return Damage;
+}
+
+// Injured is the one the exploding flak shell hit, around the head: it
+// explodes where it touched them (ProcessTouch), so it's still against their
+// collision cylinder (its blast, HurtRadius, which sets bHurtEntry while it
+// runs, hurts the rest), and its flight line passes the head as a headshot's
+// would (Pawn.IsHeadShot, by the head bone), with the head BonkHeadScale times
+// as big.
+function bool IsShellHeadHit(Pawn Injured)
+{
+    local FlakShell S;
+    local vector D;
+
+    if ( Injured == None )
+        return false;
+    foreach DynamicActors(class'FlakShell', S)
+        if ( S.bHurtEntry )
+        {
+            D = S.Location - Injured.Location;
+            return ( Abs(D.Z) <= Injured.CollisionHeight + S.CollisionHeight + 4
+                && VSize(D * vect(1,1,0)) <= Injured.CollisionRadius + S.CollisionRadius + 4
+                && S.Velocity != vect(0,0,0) && Injured.IsHeadShot(S.Location, Normal(S.Velocity), BonkHeadScale) );
+        }
+    return false;
 }
 
 // Settles the target's previous hit this frame (now taken effect), then
 // notes this one's starting point
-function NoteHit(Pawn Injured, Pawn InstigatedBy, int Damage, vector HitLocation, bool bStomp)
+function NoteHit(Pawn Injured, Pawn InstigatedBy, int Damage, vector HitLocation, bool bStomp, bool bBonk)
 {
     local PlayerController PC;
     local int i;
@@ -92,6 +123,7 @@ function NoteHit(Pawn Injured, Pawn InstigatedBy, int Damage, vector HitLocation
         LastHits[i].Loc = Injured.Location + (Injured.CollisionHeight + 16) * vect(0,0,1);
         LastHits[i].HitLoc = HitLocation;
         LastHits[i].bStomp = bStomp;
+        LastHits[i].bBonk = bBonk;
     }
     Enable('Tick');
 }
@@ -124,9 +156,12 @@ function Settle(int i)
         Totals[t].Victim = LastHits[i].Victim;
         Totals[t].PC = PC;
         Totals[t].bStomp = false;
+        Totals[t].bBonk = false;
     }
     if ( LastHits[i].bStomp )
         Totals[t].bStomp = true;
+    if ( LastHits[i].bBonk )
+        Totals[t].bBonk = true;
     Totals[t].Amount += Amount;
     Totals[t].Loc = LastHits[i].Loc;
     Totals[t].HitLoc = LastHits[i].HitLoc;
@@ -172,7 +207,7 @@ function Tick(float DeltaTime)
         V = Totals[i].Victim;
         if ( V != None && V.bDeleteMe )
             V = None;
-        GetDamageNumbersInfo(Totals[i].PC).ClientShowDamage(V, Totals[i].Loc, Totals[i].HitLoc, Totals[i].Amount, Totals[i].Kind, Totals[i].bStomp);
+        GetDamageNumbersInfo(Totals[i].PC).ClientShowDamage(V, Totals[i].Loc, Totals[i].HitLoc, Totals[i].Amount, Totals[i].Kind, Totals[i].bStomp, Totals[i].bBonk);
     }
     LastHits.Length = 0;
     Totals.Length = 0;
@@ -202,4 +237,5 @@ function DamageNumbersInfo GetDamageNumbersInfo(PlayerController PC)
 
 defaultproperties
 {
+    BonkHeadScale=1.000000
 }

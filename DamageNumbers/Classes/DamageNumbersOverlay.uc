@@ -9,7 +9,8 @@
 //  UDamage) when the target's cuts them (unless bUDamageColors is off). Fed by
 //  DamageNumbersInfo; drawn by the HUD with its other overlays, so it hides
 //  with the HUD. Also plays the hit sound (PlayHitSound), optionally pitched
-//  by the hit's damage, or a cartoon boing when you land on someone's head.
+//  by the hit's damage, or a cartoon boing when you land on someone's head,
+//  or a bonk for a flak shell's direct hit to the head.
 //==============================================================================
 
 class DamageNumbersOverlay extends HudOverlay
@@ -17,6 +18,7 @@ class DamageNumbersOverlay extends HudOverlay
 
 #exec AUDIO IMPORT FILE=Sounds\Tonk.wav NAME=Tonk
 #exec AUDIO IMPORT FILE=Sounds\Boing3.wav NAME=Boing
+#exec AUDIO IMPORT FILE=Sounds\Bonk.wav NAME=Bonk
 
 struct DamageNumber
 {
@@ -46,6 +48,8 @@ var float LastHitSoundTime;
 var int PendingSoundAmount;		// the frame's hits so far (one explosion on several targets), sounded together in Tick
 var bool bPendingStomp;         // one of them was landing on someone's head: boing instead
 var Sound StompSound;
+var bool bPendingBonk;          // one was a flak shell's direct hit to the head: bonk instead
+var Sound BonkSound;
 
 // optionally, the hit sound's pitch by the hit's damage: HitSoundPitchHigh for
 // the smallest, down to HitSoundPitchLow at HitSoundPitchDamage and up
@@ -55,7 +59,7 @@ var config float HitSoundPitchHigh, HitSoundPitchLow, HitSoundPitchDamage;
 // A hit: its number and sound, only if it's in sight of the camera (InSight),
 // so hits around corners don't give away targets you hadn't seen. Once shown,
 // a number stays up wherever its target goes.
-simulated function ShowHit(PlayerController PC, Pawn Victim, vector Loc, vector HitLoc, int Amount, byte Kind, bool bStomp)
+simulated function ShowHit(PlayerController PC, Pawn Victim, vector Loc, vector HitLoc, int Amount, byte Kind, bool bStomp, bool bBonk)
 {
     local Actor ViewActor;
     local vector CamLoc;
@@ -68,6 +72,8 @@ simulated function ShowHit(PlayerController PC, Pawn Victim, vector Loc, vector 
     PendingSoundAmount += Amount;
     if ( bStomp )
         bPendingStomp = true;
+    if ( bBonk )
+        bPendingBonk = true;
     Enable('Tick');
 }
 
@@ -80,23 +86,30 @@ simulated function Tick(float DeltaTime)
     {
         PC = Level.GetLocalPlayerController();
         if ( PC != None )
-            PlayHitSound(PC, PendingSoundAmount, bPendingStomp);
+            PlayHitSound(PC, PendingSoundAmount, bPendingStomp, bPendingBonk);
         PendingSoundAmount = 0;
         bPendingStomp = false;
+        bPendingBonk = false;
     }
     Disable('Tick');
 }
 
-// a stomp boings, unpitched, even inside HitSoundInterval of another hit
-simulated function PlayHitSound(PlayerController PC, int Amount, bool bStomp)
+// a stomp boings and a flak shell's direct hit bonks, unpitched, even inside
+// HitSoundInterval of another hit
+simulated function PlayHitSound(PlayerController PC, int Amount, bool bStomp, bool bBonk)
 {
     local float Pitch;
+    local Sound Special;
 
-    if ( bStomp && StompSound != None && HitSoundVolume > 0 )
+    if ( bStomp )
+        Special = StompSound;
+    else if ( bBonk )
+        Special = BonkSound;
+    if ( Special != None && HitSoundVolume > 0 )
     {
         LastHitSoundTime = Level.TimeSeconds;
         if ( PC.ViewTarget != None )
-            PC.ViewTarget.PlaySound(StompSound, SLOT_None, HitSoundVolume * HitSoundBoost,,,, false);
+            PC.ViewTarget.PlaySound(Special, SLOT_None, HitSoundVolume * HitSoundBoost,,,, false);
         return;
     }
     if ( HitSound == None || HitSoundVolume <= 0 || Level.TimeSeconds - LastHitSoundTime < HitSoundInterval )
@@ -255,6 +268,7 @@ defaultproperties
     HitSoundVolume=1.000000
     HitSound=Sound'DamageNumbers.Tonk'
     StompSound=Sound'DamageNumbers.Boing'
+    BonkSound=Sound'DamageNumbers.Bonk'
     HitSoundBoost=2.000000
     HitSoundInterval=0.050000
     bHitSoundPitchByDamage=False
