@@ -13,7 +13,8 @@
 //    StompDamageMult when landing at StompBoostSpeed or faster. Doing that
 //    while looking nearly straight down, shield up, is a pancake instead
 //    (DamTypePancake): an instant gib.
-//  - NetDamage: adds up each player's damage dealt for the scoreboard.
+//  - NetDamage: adds up each player's damage dealt for the scoreboard, and
+//    the match's (MatchTotals, with its kills, from ScoreKill).
 //  - OverridePickupQuery: weapon stay pickups top up the ammo of players who
 //    already have the weapon (GiveStayAmmo).
 //  - ScoreKill: weapon stats (F3) list replaced weapons under the stock ones
@@ -25,6 +26,7 @@ class UT2026Rules extends GameRules;
 var float FallDamageScale;
 var bool bWeaponStayAmmo;	// weapon stay pickups give some ammo (GiveStayAmmo)
 var bool bTrackDamage;		// players' damage dealt is added up for the scoreboard (AddDamageDealt)
+var UT26MatchTotals MatchTotals;    // the match's kills and damage, if the DM scoreboard shows them
 var float UDamageMomentumScale;  // knockback of a UDamage holder's hits on others
 var float StompBoostSpeed;  // a head stomp landing at least this fast (fall speed)...
 var int StompDamageMult;    // ...does this many times the damage
@@ -255,9 +257,12 @@ function AddDamageDealt(Pawn Injured, Pawn InstigatedBy, int Damage)
         return;
     if ( Level.Game.bTeamGame && Injured.GetTeamNum() == InstigatedBy.GetTeamNum() )
         return;
+    Damage = Min(Damage, Injured.Health + Injured.ShieldStrength);
     K = class'UT26KillsInfo'.static.Find(InstigatedBy.PlayerReplicationInfo);
     if ( K != None )
-        K.Damage += Min(Damage, Injured.Health + Injured.ShieldStrength);
+        K.Damage += Damage;
+    if ( MatchTotals != None )
+        MatchTotals.Damage += Damage;
 }
 
 // After each death's stats are recorded (GameInfo.Killed: KillEvent, then
@@ -269,6 +274,9 @@ function ScoreKill(Controller Killer, Controller Killed)
 {
     if ( Killed != None )
         MergeWeaponStats(TeamPlayerReplicationInfo(Killed.PlayerReplicationInfo));
+    // a kill as the stock count has it (DeathMatch.Killed: not a suicide)
+    if ( MatchTotals != None && Killer != None && Killer != Killed && Killer.PlayerReplicationInfo != None )
+        MatchTotals.Kills++;
     if ( NextGameRules != None )
         NextGameRules.ScoreKill(Killer, Killed);
 }

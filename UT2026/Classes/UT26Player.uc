@@ -23,7 +23,10 @@
 //  - Fall boost: landing faster (3D) than your own legs go (FallBoostMinSpeed,
 //    scaled with GroundSpeed for the adrenaline bonus), BunnyHopFallBoost of
 //    the fall speed beyond what your own jumps land with on level ground
-//    (OwnJumpFallSpeed) is added along your direction of travel, wherever the
+//    (OwnJumpFallSpeed, plus FallBoostSlack: physics adds gravity a frame at a
+//    time, so a landing comes in up to a frame's worth faster than the exact
+//    figure, ~12 at 80 fps, which on flat floor grew every double-jump hop)
+//    is added along your direction of travel, wherever the
 //    fall came from (drops, jump pads, knockback). It's scaled by how much of
 //    the landing runs along the floor (the projected speed over the full
 //    speed): nothing for a fall straight into it, nearly all for a shallow one.
@@ -34,6 +37,16 @@
 //  to DCLICK_Done after each dodge, as stock does on a dodge landing, so
 //  PlayerInput accepts the next double-tap 0.35s later, still in the air; the
 //  dodge landing slowdown is still applied (bDodgeLandingPending).
+//
+//  Wall dodge speed: a dodge sets your speed in its direction to the dodge's
+//  (DodgeSpeedFactor * GroundSpeed) and keeps all of it across (xPawn.PerformDodge),
+//  so a side wall dodge while running along the wall stacks the two: 850 along
+//  it comes out at about 1076, and bunny hopping keeps that. Without
+//  bWallDodgeSpeed, a wall dodge's horizontal speed is cut back, its new
+//  direction kept, to the faster of what you had going in and the dodge's own.
+//  "Going in" is your fastest in the air over the last WallDodgeInWindow:
+//  flying into the wall stops the part of your speed aimed at it before you
+//  dodge off it, so your speed that instant is too low.
 //
 //  bNoCombos (adrenaline speed mode): combo requests are ignored, so entering a
 //  combo sequence at full adrenaline doesn't flash the combo's name, and there's
@@ -53,7 +66,12 @@ var float BunnyHopWindow;	// seconds; 0 disables. Set by UT2026Mutator.
 var float BunnyHopRampBoost;	// fraction of a slope landing's speed gain applied on a hop
 var float BunnyHopFallBoost;	// fraction of a drop's fall speed added on a hop
 var float FallBoostMinSpeed;	// landing speed (3D, at stock ground speed) the fall boost needs
+var float FallBoostSlack;	// fall speed past your own jumps' that still counts as theirs
 var bool bMultiWallDodge;	// any number of wall dodges before landing
+var bool bWallDodgeSpeed;	// wall dodges stack the dodge's speed on yours (stock); off caps it
+var float WallDodgeInSpeed;	// fastest horizontal speed in the air lately, for the cap
+var float WallDodgeInTime;	// when it was
+var float WallDodgeInWindow;	// how far back it looks, seconds
 var float BunnyHopTimeLeft;	// remaining window for a buffered air jump press
 var bool bBunnyHopPending;	// landed with a buffered press; hop on the next move
 var vector BunnyHopVelocity;	// horizontal velocity at touchdown; Z is extra jump speed
@@ -70,7 +88,7 @@ replication
 {
     // the owning client predicts its own movement, so it needs the settings too
     reliable if ( bNetOwner && Role == ROLE_Authority )
-        BunnyHopWindow, BunnyHopRampBoost, BunnyHopFallBoost, bMultiWallDodge, MaxAdrenaline,
+        BunnyHopWindow, BunnyHopRampBoost, BunnyHopFallBoost, bMultiWallDodge, bWallDodgeSpeed, MaxAdrenaline,
         bKeepTeleportPitch;
 }
 
@@ -200,7 +218,7 @@ state PlayerWalking
             // straight into it), is added along the direction of travel
             HorizSpeed = VSize(BunnyHopVelocity);
             Speed = VSize(Pawn.Velocity);
-            ExtraFallSpeed = -Pawn.Velocity.Z - OwnJumpFallSpeed();
+            ExtraFallSpeed = -Pawn.Velocity.Z - OwnJumpFallSpeed() - FallBoostSlack;
             if ( BunnyHopFallBoost > 0 && HorizSpeed > 1 && ExtraFallSpeed > 0
                 && Speed > FallBoostMinSpeed * Pawn.GroundSpeed / Pawn.default.GroundSpeed )
                 BunnyHopVelocity *= (HorizSpeed + BunnyHopFallBoost * ExtraFallSpeed * VSize(Slide) / Speed) / HorizSpeed;
@@ -236,9 +254,11 @@ state PlayerWalking
 
     function ProcessMove(float DeltaTime, vector NewAccel, eDoubleClickDir DoubleClickMove, rotator DeltaRot)
     {
-        local bool bWasFalling;
+        local bool bWasFalling, bDodged;
         local int OldMultiJump;
         local eDoubleClickDir OldDoubleClickDir;
+        local vector OldVel, NewVel;
+        local float MaxSpeed;
 
         if ( Pawn == None )
         {
@@ -260,6 +280,13 @@ state PlayerWalking
 
         bWasFalling = (Pawn.Physics == PHYS_Falling);
         OldDoubleClickDir = DoubleClickDir;
+        OldVel = Pawn.Velocity;
+        OldVel.Z = 0;
+        if ( !bWasFalling || VSize(OldVel) >= WallDodgeInSpeed || Level.TimeSeconds - WallDodgeInTime > WallDodgeInWindow )
+        {
+            WallDodgeInSpeed = VSize(OldVel);
+            WallDodgeInTime = Level.TimeSeconds;
+        }
         if ( xPawn(Pawn) != None )
             OldMultiJump = xPawn(Pawn).MultiJumpRemaining;
 
@@ -267,9 +294,24 @@ state PlayerWalking
         Super.ProcessMove(DeltaTime, NewAccel, DoubleClickMove, DeltaRot);
 
         // a dodge just happened: a new one was requested and went active
-        if ( bMultiWallDodge && Pawn != None
-            && DoubleClickMove != DCLICK_None && DoubleClickMove < DCLICK_Active
-            && DoubleClickDir == DCLICK_Active && OldDoubleClickDir != DCLICK_Active )
+        bDodged = ( Pawn != None && DoubleClickMove != DCLICK_None && DoubleClickMove < DCLICK_Active
+            && DoubleClickDir == DCLICK_Active && OldDoubleClickDir != DCLICK_Active );
+
+        // a wall dodge without bWallDodgeSpeed: no faster than going in, or the dodge's own speed
+        if ( bDodged && bWasFalling && !bWallDodgeSpeed && xPawn(Pawn) != None )
+        {
+            NewVel = Pawn.Velocity;
+            NewVel.Z = 0;
+            MaxSpeed = FMax(FMax(VSize(OldVel), WallDodgeInSpeed), xPawn(Pawn).DodgeSpeedFactor * Pawn.GroundSpeed);
+            if ( VSize(NewVel) > MaxSpeed )
+            {
+                NewVel = Normal(NewVel) * MaxSpeed;
+                Pawn.Velocity.X = NewVel.X;
+                Pawn.Velocity.Y = NewVel.Y;
+            }
+        }
+
+        if ( bMultiWallDodge && bDodged )
         {
             // let PlayerInput detect the next double-tap before landing, after
             // the same 0.35s it waits after a dodge landing (DCLICK_Done)
@@ -402,6 +444,9 @@ simulated function string ColourName(string Line, int Pos, PlayerReplicationInfo
 defaultproperties
 {
     FallBoostMinSpeed=900.000000
+    bWallDodgeSpeed=True
+    WallDodgeInWindow=0.3
+    FallBoostSlack=50.000000
     TeleportCorrectTime=1.000000
     TeamNameColor(0)=(R=255,G=80,B=80,A=255)
     TeamNameColor(1)=(R=80,G=150,B=255,A=255)

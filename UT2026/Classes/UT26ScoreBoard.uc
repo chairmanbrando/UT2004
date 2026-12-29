@@ -3,11 +3,15 @@
 //  damage dealt (both from UT26KillsInfo). UpdateScoreBoard is
 //  ScoreBoardDeathMatch's, with those columns and the score and deaths columns
 //  moved left for them, all four centered on their headers. UT2026Mutator uses it in place of the stock DM scoreboard.
+//  Below the players, the whole match's kills and damage (UT26MatchTotals,
+//  DrawMatchTotals), leavers' included.
 //==============================================================================
 
 class UT26ScoreBoard extends ScoreBoardDeathMatch;
 
 var localized string KDRText, DamageText;
+var localized string MatchTotalsText;   // %k kills, %d damage
+var UT26MatchTotals MatchTotals;
 
 // Kills per death ("1.50": floats become strings with two decimals); with no
 // deaths, the kills. Without the kill count (not replicated yet), the score.
@@ -33,6 +37,47 @@ function string DamageString(PlayerReplicationInfo PRI)
     if ( K == None )
         return "";
     return string(K.Damage);
+}
+
+// N with commas between each three digits: 12,345
+function string Grouped(int N)
+{
+    local string S, Out;
+
+    // Abs is float-only: string() of it would add ".00"
+    if ( N < 0 )
+        S = string(-N);
+    else
+        S = string(N);
+    while ( Len(S) > 3 )
+    {
+        Out = "," $ Right(S, 3) $ Out;
+        S = Left(S, Len(S) - 3);
+    }
+    Out = S $ Out;
+    if ( N < 0 )
+        Out = "-" $ Out;
+    return Out;
+}
+
+// the match's totals, centered just below the players' boxes (whose bottom
+// is Y), if they fit above the bottom lines (DrawTitle: the score info at
+// 1.5 lines up, the restart line at 2.5)
+function DrawMatchTotals(Canvas Canvas, float Y)
+{
+    local float XL, YL;
+
+    if ( MatchTotals == None )
+        foreach DynamicActors(class'UT26MatchTotals', MatchTotals)
+            break;
+    if ( MatchTotals == None )
+        return;
+    Canvas.StrLen("Test", XL, YL);
+    Y += 0.5 * YL;
+    if ( Y > Canvas.ClipY - 3.5 * YL )
+        return;
+    Canvas.DrawColor = HUDClass.default.WhiteColor;
+    DrawCentered(Canvas, Repl(Repl(MatchTotalsText, "%k", Grouped(MatchTotals.Kills)), "%d", Grouped(MatchTotals.Damage)), 0.5 * Canvas.ClipX, Y);
 }
 
 // S centered on X
@@ -135,7 +180,13 @@ simulated event UpdateScoreBoard(Canvas Canvas)
         MaxScaling = 3;
     else
         MaxScaling = 2.125;
-    PlayerBoxSizeY = FClamp((1 + (Canvas.ClipY - 0.67 * MessageFoot)) / PlayerCount - BoxSpaceY, PlayerBoxSizeY, MaxScaling * YL);
+    // stretched to fill the screen, as stock, but only down to 4 lines from the
+    // bottom, so the match totals (DrawMatchTotals) fit under them; the owner's
+    // extra row, if they're below the shown players, counts too
+    if ( OwnerOffset >= PlayerCount )
+        PlayerBoxSizeY = FClamp((Canvas.ClipY - 7 * YL) / (PlayerCount + 1) - BoxSpaceY, PlayerBoxSizeY, MaxScaling * YL);
+    else
+        PlayerBoxSizeY = FClamp((Canvas.ClipY - 7 * YL) / PlayerCount - BoxSpaceY, PlayerBoxSizeY, MaxScaling * YL);
 
     bDisplayMessages = (PlayerCount <= (Canvas.ClipY - MessageFoot) / (PlayerBoxSizeY + BoxSpaceY));
     HeaderOffsetY = 3 * YL;
@@ -272,6 +323,11 @@ simulated event UpdateScoreBoard(Canvas Canvas)
 
     ExtraMarking(Canvas, PlayerCount, OwnerOffset, NameXPos, PlayerBoxSizeY + BoxSpaceY, BoxTextOffsetY);
 
+    if ( OwnerOffset >= PlayerCount )
+        DrawMatchTotals(Canvas, HeaderOffsetY + (PlayerBoxSizeY + BoxSpaceY) * (PlayerCount + 1));
+    else
+        DrawMatchTotals(Canvas, HeaderOffsetY + (PlayerBoxSizeY + BoxSpaceY) * PlayerCount);
+
     if ( Level.NetMode == NM_Standalone )
         return;
 
@@ -290,4 +346,5 @@ defaultproperties
 {
     KDRText="KDR"
     DamageText="DMG"
+    MatchTotalsText="Match totals: %k kills, %d damage"
 }

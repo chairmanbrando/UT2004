@@ -14,7 +14,7 @@
 //    Hidden weapons' muzzle lights: HiddenWeaponFix. Respawn warning sparks on
 //    pickup bases: PickupSpiralInfo. Teleporters keeping your up and down
 //    aim: UT26Player.ClientSetRotation. Spectators' dom point colours:
-//    DomHudFix.
+//    DomHudFix. The hold scoreboard key getting stuck: ScoreKeyInfo.
 //==============================================================================
 
 class UT2026Mutator extends Mutator
@@ -32,6 +32,7 @@ var config int BunnyHopWindowMs;	// air jump press buffer for bunny hops; 0 disa
 var config int BunnyHopRampBoostPct;	// % of a slope landing's speed gain a hop applies
 var config int BunnyHopFallBoostPct;	// % of a drop's fall speed a hop adds
 var config bool bMultiWallDodge;	// any number of wall dodges before landing
+var config bool bWallDodgeSpeed;	// wall dodges keep your speed along the wall on top of the dodge's (stock); off caps it
 var config bool bBoostDodge;		// UT2003 dodges add to vertical speed instead of replacing it
 var config bool bKeepTeleportAim;   // teleporters keep players' up and down aim (UT26Player.ClientSetRotation)
 var config int FallDamagePct;		// fall damage as a % of stock; wall dodges never deal it
@@ -67,6 +68,7 @@ var config int StompBoostSpeed;
 var config int StompDamageMult;
 
 var bool bKillsInfo;                // players get a UT26KillsInfo, for UT26ScoreBoard and UT26StatsScreen
+var UT26MatchTotals MatchTotals;      // the match's kills and damage, for UT26ScoreBoard
 var class<Pickup> PendingHealthLook; // a placed health pack being replaced (ReplaceWith), for its replacement's look
 var array<xPickUpBase> HealthBases;         // bases whose health pack became HealthPackPlus,
 var array< class<Pickup> > HealthBaseLooks; // and what each had, for its replacement's look
@@ -79,6 +81,7 @@ var localized string TeamGlowDisplayText, TeamGlowDescText;
 var localized string BunnyHopDisplayText, BunnyHopDescText, FallBoostDisplayText, FallBoostDescText;
 var localized string RampBoostDisplayText, RampBoostDescText;
 var localized string MultiWallDodgeDisplayText, MultiWallDodgeDescText;
+var localized string WallDodgeSpeedDisplayText, WallDodgeSpeedDescText;
 var localized string BoostDodgeDisplayText, BoostDodgeDescText, FallDamageDisplayText, FallDamageDescText;
 var localized string TeleportAimDisplayText, TeleportAimDescText;
 var localized string AdrenalineSpeedDisplayText, AdrenalineSpeedDescText, AdrenalinePctDisplayText, AdrenalinePctDescText;
@@ -147,6 +150,7 @@ event PostBeginPlay()
         Spawn(class'WeaponSwitchInfo');
 
     Spawn(class'HiddenWeaponFix');
+    Spawn(class'ScoreKeyInfo');
     if ( Level.Game.IsA('xDoubleDom') )
         Spawn(class'DomHudFix');
     if ( !bCrosshairPickupPulse )
@@ -169,7 +173,7 @@ event PostBeginPlay()
     // the player controller. Only replace the stock one, leaving game types and
     // mods with their own controllers alone. Players log in after this, and
     // Login loads PlayerControllerClass on first use.
-    if ( BunnyHopWindowMs > 0 || bMultiWallDodge || bAdrenalineSpeed || bKeepTeleportAim )
+    if ( BunnyHopWindowMs > 0 || bMultiWallDodge || !bWallDodgeSpeed || bAdrenalineSpeed || bKeepTeleportAim )
     {
         if ( Level.Game.PlayerControllerClassName ~= "XGame.xPlayer" )
         {
@@ -197,7 +201,10 @@ event PostBeginPlay()
     // for it and for the F3 stats screen's damage (UT26StatsScreen, which
     // players' PlayerReplicationInfos take from the game as they're made)
     if ( bKDRScoreboard && Level.Game.ScoreBoardType ~= "XInterface.ScoreBoardDeathMatch" )
+    {
         Level.Game.ScoreBoardType = string(class'UT26ScoreBoard');
+        MatchTotals = Spawn(class'UT26MatchTotals');
+    }
     bKillsInfo = true;
     if ( UnrealMPGameInfo(Level.Game) != None && UnrealMPGameInfo(Level.Game).LocalStatsScreenClass == class'DMStatsScreen' )
         UnrealMPGameInfo(Level.Game).LocalStatsScreenClass = class'UT26StatsScreen';
@@ -206,6 +213,7 @@ event PostBeginPlay()
     G.FallDamageScale = FallDamagePct / 100.0;
     G.bWeaponStayAmmo = bWeaponStayAmmo;
     G.bTrackDamage = bKillsInfo;
+    G.MatchTotals = MatchTotals;
     G.UDamageMomentumScale = Clamp(UDamageMomentumPct, 100, 300) / 100.0;
     G.StompBoostSpeed = StompBoostSpeed;
     G.StompDamageMult = Max(1, StompDamageMult);
@@ -554,6 +562,7 @@ function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
         UT26Player(Other).BunnyHopRampBoost = BunnyHopRampBoostPct / 100.0;
         UT26Player(Other).BunnyHopFallBoost = BunnyHopFallBoostPct / 100.0;
         UT26Player(Other).bMultiWallDodge = bMultiWallDodge;
+        UT26Player(Other).bWallDodgeSpeed = bWallDodgeSpeed;
         UT26Player(Other).bKeepTeleportPitch = bKeepTeleportAim;
     }
     else if ( xWeaponBase(Other) != None )
@@ -679,6 +688,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "BunnyHopRampBoostPct", default.RampBoostDisplayText, 0, 13, "Text", "3;0:100");
     PlayInfo.AddSetting(default.RulesGroup, "BunnyHopFallBoostPct", default.FallBoostDisplayText, 0, 14, "Text", "3;0:100");
     PlayInfo.AddSetting(default.RulesGroup, "bMultiWallDodge", default.MultiWallDodgeDisplayText, 0, 15, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bWallDodgeSpeed", default.WallDodgeSpeedDisplayText, 0, 15, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bBoostDodge", default.BoostDodgeDisplayText, 0, 16, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "FallDamagePct", default.FallDamageDisplayText, 0, 17, "Text", "3;0:300");
     PlayInfo.AddSetting(default.RulesGroup, "bKeepTeleportAim", default.TeleportAimDisplayText, 0, 17, "Check");
@@ -726,6 +736,7 @@ static event string GetDescriptionText(string PropName)
         case "BunnyHopRampBoostPct":    return default.RampBoostDescText;
         case "BunnyHopFallBoostPct":    return default.FallBoostDescText;
         case "bMultiWallDodge":         return default.MultiWallDodgeDescText;
+        case "bWallDodgeSpeed":         return default.WallDodgeSpeedDescText;
         case "bBoostDodge":             return default.BoostDodgeDescText;
         case "FallDamagePct":           return default.FallDamageDescText;
         case "bKeepTeleportAim":        return default.TeleportAimDescText;
@@ -756,18 +767,21 @@ static event string GetDescriptionText(string PropName)
 
 defaultproperties
 {
-    PawnGlow=40
-    BunnyHopWindowMs=100
-    BunnyHopRampBoostPct=100
-    BunnyHopFallBoostPct=25
+    PawnGlow=99
+    bFullBrightPawns=True
+    BunnyHopWindowMs=150
+    BunnyHopRampBoostPct=16
+    BunnyHopFallBoostPct=32
     bMultiWallDodge=True
+    bWallDodgeSpeed=False
+    bBoostDodge=True
     FallDamagePct=120
     bAdrenalineSpeed=True
     AdrenalineSpeedPct=10
     bAdrenalineTrails=True
     MaxAdrenalineAmount=200
-    bAdrenalineAirControl=False
-    TranslocatorSpeed=1.200000
+    bAdrenalineAirControl=True
+    TranslocatorSpeed=1.250000
     bQ3WeaponSwitch=True
     PickupPulseDisplayText="HUD: Crosshair Pulse on Pickups"
     PickupPulseDescText="The crosshair grows to twice its size and back for a moment whenever you pick something up, as stock. Off, it stays put, so a pickup mid-fight doesn't throw off your aim."
@@ -781,9 +795,11 @@ defaultproperties
     bTeamGlow=True
     TeamGlowDisplayText="Visuals: Player Model Team Glow"
     TeamGlowDescText="Player models glow softly in their skin's team colour (white without a team skin), a faint version of the UDamage glow, so they're easier to spot without bright skins. Toggle it mid-match with 'mutate glow'."
-    ForcedCharacter="Jakob"
+    bForceModel=True
+    ForcedCharacter="Reinha"
+    ForcedSpecies="Juggernaut"
     ForceModelDisplayText="Visuals: Force Player Models"
-    ForceModelDescText="Everyone, players and bots, shows as a character set here in their team's colours, whoever they picked: one character for all, or with Forced Model Species, a random one of a species for each player. The one character is ForcedCharacter in the [UT2026.UT2026Mutator] section of UT2004.ini, Jakob by default."
+    ForceModelDescText="Everyone, players and bots, shows as a character set here in their team's colours, whoever they picked: one character for all, or with Forced Model Species, a random one of a species for each player. The one character is ForcedCharacter in the [UT2026.UT2026Mutator] section of UT2004.ini, Reinha by default."
     ForcedSex="Any"
     ForcedSpeciesDisplayText="Visuals: Forced Model Species"
     ForcedSpeciesDescText="With forced player models, each player shows as a random character of this species, the same one for everyone and all match, instead of everyone as ForcedCharacter."
@@ -805,6 +821,8 @@ defaultproperties
     FallBoostDescText="Bunny hopping after landing faster than you can move on your own (900, more with adrenaline) adds this percentage of your fall speed beyond what your own jumps land with (about 490). Steep falls add less, straight down adds nothing. Hops on level ground just keep your speed. 0 disables it."
     MultiWallDodgeDisplayText="Movement: Multiple Wall Dodges"
     MultiWallDodgeDescText="Wall dodge any number of times before landing, instead of one dodge per jump."
+    WallDodgeSpeedDisplayText="Movement: Wall Dodges Add Speed"
+    WallDodgeSpeedDescText="A wall dodge keeps all your speed along the wall and adds the dodge's own speed away from it, so it leaves you faster than you came in, and bunny hopping keeps that speed (stock). Off, a wall dodge only changes your direction: you leave as fast as you came in, or at dodge speed if you were slower."
     BoostDodgeDisplayText="Movement: UT2003 Boost Dodging"
     BoostDodgeDescText="Dodges add to your current vertical speed instead of resetting it, so dodging while rising (off a ramp or lift) launches you higher, as in UT2003."
     FallDamageDisplayText="Movement: Fall Damage (%)"
@@ -841,7 +859,8 @@ defaultproperties
     FlakPattern=3
     FlakPatternDisplayText="Weapons: Flak Pattern"
     FlakPatternDescText="How the Flak Cannon's primary chunks spread. Random: scattered anywhere in the spread, as stock. Fixed: the same pattern every shot, one at your aim and two rings around it, so a shot that should hit does. Rotated: that pattern, turned to a random angle each shot. Center + Random: one always at your aim, the rest scattered as stock."
-    FlagAdrenalinePerSec=1
+    FlagAdrenalinePerSec=2
+    bRicochetSnipers=True
     UDamageMomentumPct=150
     StompBoostSpeed=1200
     StompDamageMult=10
