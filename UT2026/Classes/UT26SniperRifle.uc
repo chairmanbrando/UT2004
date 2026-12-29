@@ -14,6 +14,7 @@ simulated function PostBeginPlay()
 
 defaultproperties
 {
+    ArrowColor=(R=255,A=96)
     FireModeClass(0)=Class'UT2026.SniperFireHeavy'
     PickupClass=Class'UT2026.UT26SniperRiflePickup'
 }

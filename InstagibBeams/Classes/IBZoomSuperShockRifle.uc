@@ -16,5 +16,6 @@ simulated function PostBeginPlay()
 
 defaultproperties
 {
+    ArrowColor=(R=255,A=96)
     FireModeClass(0)=Class'InstagibBeams.IBZoomSuperShockBeamFire'
 }
