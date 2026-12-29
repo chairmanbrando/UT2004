@@ -22,6 +22,7 @@ class UT2026Mutator extends Mutator
 
 var config int PawnGlow;		// minimum player model brightness, 40-254
 var config bool bFullBrightPawns;	// player models ignore lighting entirely
+var config bool bDMTeamSkins;       // team-coloured skins outside team games (GRI.bForceTeamSkins, stock's 'colored DM skins')
 var config bool bTeamGlow;          // player models glow softly in their team's colour (TeamGlowInteraction)
 var config bool bForceModel;        // everyone shows as ForcedCharacter, or a random one of ForcedSpecies (ForceModelInfo)
 var config string ForcedCharacter;  // a character's name as in the character menu; ini only
@@ -73,6 +74,7 @@ var PawnBrightness Brightness;      // spawned when either brightness setting is
 var TeamGlowInfo TeamGlow;          // likewise for the team glow
 
 var localized string PawnGlowDisplayText, FullBrightDisplayText, PawnGlowDescText, FullBrightDescText;
+var localized string DMTeamSkinsDisplayText, DMTeamSkinsDescText;
 var localized string TeamGlowDisplayText, TeamGlowDescText;
 var localized string BunnyHopDisplayText, BunnyHopDescText, FallBoostDisplayText, FallBoostDescText;
 var localized string RampBoostDisplayText, RampBoostDescText;
@@ -224,6 +226,9 @@ event PostBeginPlay()
 
     if ( bPickupSpirals )
         AddPickupSpirals();
+
+    if ( bDMTeamSkins && !Level.Game.bTeamGame )
+        Spawn(class'DMTeamSkinInfo');
 }
 
 // A respawn warning on every visible weapon, wildcard, health, shield, UDamage
@@ -484,6 +489,14 @@ function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
     local UT26KillsInfo K;
     local int i;
 
+    // Team-coloured skins outside team games, as with stock's "colored DM
+    // skins" (DeathMatch.bColoredDMSkins); DMTeamSkinInfo then splits the
+    // colours between players.
+    // DeathMatch sets the flag in its PostBeginPlay, after this mutator's, so
+    // it's set when the first controller spawns, before anyone's skins load.
+    if ( bDMTeamSkins && Controller(Other) != None && !Level.Game.bTeamGame && Level.Game.GameReplicationInfo != None )
+        Level.Game.GameReplicationInfo.bForceTeamSkins = true;
+
     if ( bKillsInfo && PlayerReplicationInfo(Other) != None )
     {
         K = Spawn(class'UT26KillsInfo', Other);
@@ -690,6 +703,7 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "bCrosshairPickupPulse", default.PickupPulseDisplayText, 0, 29, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "PawnGlow", default.PawnGlowDisplayText, 0, 30, "Text", "3;40:254");
     PlayInfo.AddSetting(default.RulesGroup, "bFullBrightPawns", default.FullBrightDisplayText, 0, 31, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bDMTeamSkins", default.DMTeamSkinsDisplayText, 0, 32, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bTeamGlow", default.TeamGlowDisplayText, 0, 32, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bForceModel", default.ForceModelDisplayText, 0, 33, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "ForcedSpecies", default.ForcedSpeciesDisplayText, 0, 34, "Select", default.ForcedSpeciesOptions);
@@ -730,6 +744,7 @@ static event string GetDescriptionText(string PropName)
         case "bCrosshairPickupPulse":   return default.PickupPulseDescText;
         case "PawnGlow":                return default.PawnGlowDescText;
         case "bFullBrightPawns":        return default.FullBrightDescText;
+        case "bDMTeamSkins":            return default.DMTeamSkinsDescText;
         case "bTeamGlow":               return default.TeamGlowDescText;
         case "bForceModel":             return default.ForceModelDescText;
         case "ForcedSpecies":           return default.ForcedSpeciesDescText;
@@ -760,9 +775,12 @@ defaultproperties
     FullBrightDisplayText="Visuals: Player Models Unaffected by Light"
     PawnGlowDescText="Minimum brightness of player models in dark areas, 40-254 (stock is 40). Change it mid-match with 'mutate brightness <number>', 'up' or 'down'."
     FullBrightDescText="Player models ignore level lighting and always show at full brightness, without shading. Toggle it mid-match with 'mutate unlit'."
+    bDMTeamSkins=True
+    DMTeamSkinsDisplayText="Visuals: Team Skins Outside Team Games"
+    DMTeamSkinsDescText="In deathmatch and other non-team games, everyone wears their model's team-coloured skin, red and blue split evenly between players, in the bright versions where the model has them (the UT2003 characters)."
     bTeamGlow=True
     TeamGlowDisplayText="Visuals: Player Model Team Glow"
-    TeamGlowDescText="Player models glow softly in their team's colour (white outside team games), a faint version of the UDamage glow, so they're easier to spot without bright skins. Toggle it mid-match with 'mutate glow'."
+    TeamGlowDescText="Player models glow softly in their skin's team colour (white without a team skin), a faint version of the UDamage glow, so they're easier to spot without bright skins. Toggle it mid-match with 'mutate glow'."
     ForcedCharacter="Jakob"
     ForceModelDisplayText="Visuals: Force Player Models"
     ForceModelDescText="Everyone, players and bots, shows as a character set here in their team's colours, whoever they picked: one character for all, or with Forced Model Species, a random one of a species for each player. The one character is ForcedCharacter in the [UT2026.UT2026Mutator] section of UT2004.ini, Jakob by default."

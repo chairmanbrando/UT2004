@@ -23,7 +23,8 @@
 //  setup fails (stock falls back to a default character) isn't used again
 //  here, logged.
 //  Species stats (the stock Species Stats mutator) follow the forced
-//  character too.
+//  character too. DMTeamSkinInfo re-skins forced pawns in their own colour
+//  outside team games, through RecordFor and NoteSkin.
 //==============================================================================
 
 class ForceModelInfo extends ReplicationInfo;
@@ -263,6 +264,28 @@ function string PickCharacter()
     return "";
 }
 
+// for DMTeamSkinInfo: the record P was forced with; false if it hasn't been
+simulated function bool RecordFor(xPawn P, out xUtil.PlayerRecord Rec)
+{
+    local int i;
+
+    i = FindForced(P);
+    if ( i < 0 || P.Mesh != Loaded[Forced[i].Char].M )
+        return false;
+    Rec = Loaded[Forced[i].Char].Rec;
+    return true;
+}
+
+// for DMTeamSkinInfo: P's re-skinned in another colour, which isn't stock's
+// doing, so it's not to be set up again for it
+simulated function NoteSkin(xPawn P)
+{
+    local int i;
+
+    i = FindForced(P);
+    if ( i >= 0 && P.Skins.Length > 0 )
+        Forced[i].Skin = P.Skins[0];
+}
 simulated function int FindForced(xPawn P)
 {
     local int i;

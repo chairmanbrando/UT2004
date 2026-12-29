@@ -1,10 +1,14 @@
 //==============================================================================
-//  A soft, permanent glow on every living player model, in its team's colour
-//  (red, blue, or white outside team games), to make players easier to see
+//  A soft, permanent glow on every living player model, in the colour of its
+//  skin (red or blue team skin, as stock records it in xPawn.TeamSkin, so
+//  DMTeamSkinInfo's outside team games too; white without one), to make
+//  players easier to see
 //  without bright skins. It's the UDamage glow (same swirl, same panning) at
 //  60% of its brightness in team games, 30% outside them: overlays are drawn
 //  additively and can't be tinted at runtime, so the colour and strength are
 //  baked into the textures (Textures\MakeTeamGlow.ps1 makes them).
+//  (An overlay Shader with OutputBlending OB_Modulate, to tint without
+//  brightening, draws the whole model see-through instead.)
 //  As UDamage Reward v2's UDamageGlowInteraction does: just before each frame
 //  is drawn, each pawn gets the glow as its OverlayMaterial, and right after
 //  it's put back. Nothing the server sends is changed (a material made in
@@ -97,13 +101,12 @@ function Material GlowFor(xPawn P)
         if ( WeaponAttachment(P.Attached[i]) != None && P.Attached[i].OverlayMaterial != None )
             return None;
 
-    if ( P.PlayerReplicationInfo.Team != None )
-    {
-        if ( P.PlayerReplicationInfo.Team.TeamIndex == 0 )
-            return RedGlow;
-        if ( P.PlayerReplicationInfo.Team.TeamIndex == 1 )
-            return BlueGlow;
-    }
+    // the skin's colour, as set (SpeciesType.SetTeamSkin records it; 255 for
+    // no team skin)
+    if ( P.TeamSkin == 0 )
+        return RedGlow;
+    if ( P.TeamSkin == 1 )
+        return BlueGlow;
     return WhiteGlow;
 }
 
