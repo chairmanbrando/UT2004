@@ -296,9 +296,12 @@ simulated function int FindForced(xPawn P)
     return -1;
 }
 
-// as stock sets a pawn up (xPawn.PostNetReceive, PossessedBy), from scratch
+// as stock sets a pawn up (xPawn.PostNetReceive, PossessedBy), from scratch.
+// Setup adds its species' taunts to the pawn's (SpeciesType.Setup), so the
+// first setup's go first: else it'd keep, and play, ones its new mesh hasn't.
 simulated function Force(xPawn P, int i, int c)
 {
+    P.TauntAnims.Length = 0;
     P.bAlreadySetup = false;
     P.Setup(Loaded[c].Rec, true);
     if ( P.Mesh != Loaded[c].M )
