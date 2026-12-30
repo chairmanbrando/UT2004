@@ -92,9 +92,9 @@
 //    gets a stock reaction for vehicles (Bot.NotifyHitWall), and the walking
 //    code just stops it. Taking damage changes its plans, which is why a shot
 //    gets it out. One that's got no nearer to its goal in CurbStuckTime,
-//    with a wall ahead above step height whose top it can jump to (a double
-//    jump if need be) and room to stand there, jumps up toward its goal
-//    (WatchCurb). Logged.
+//    with its collision cylinder blocked ahead but clear when raised within
+//    its jump's reach (a double jump if need be), and floor there, jumps up
+//    toward its goal (WatchCurb). Logged.
 //  - bAimReaction: stock bots aim each shot at where their target is that
 //    instant (Bot.AdjustAim), with a random error that's an angle, so up
 //    close it hardly misses: they track strafes and reversals perfectly.
@@ -141,6 +141,12 @@
 //    on the lift, where stock walks it off to the lower exit once it's in
 //    sight (LiftExit.CanBeReachedFromLiftBy). Only when the next stop after
 //    the lift is below it, so never on the way up. Logged.
+//  - bEarlyDoors: a bot whose route goes through a door (a Door navpoint)
+//    that's opening waits for it to finish (Door.SuggestMovePreparation,
+//    WaitForMover, then Mover.FinishNotify), however slow it is. Here, while
+//    it waits, it goes on as soon as its collision cylinder, standing, fits
+//    from where it is to the stop beyond the door, pawns included (WatchDoor).
+//    Not for doors that have to be shot open. Logged.
 //  - bCarrierAvoidance: a bot carrying a flag (or the bomb) routes around
 //    enemies it knows of, where stock takes the cheapest route whoever's on
 //    it. It knows an enemy it's seen (its own sight checks, SeePlayer, and
@@ -197,6 +203,15 @@
 //    for the Minigun; outside the band stock's pick stands. Shells top out
 //    around 1900 on flat ground at 45 degrees; bots aim them on an arc
 //    (AdjustToss).
+//  - bFlakVolleyDodge: a Flak chunk being watched counts as the whole volley,
+//    FlakVolley times its damage, when deciding whether to dodge it. Every
+//    projectile warns its target as it spawns, and the bot watches the one
+//    due soonest (Bot.ReceiveProjectileWarning); when it's due, stock dodges
+//    anything doing 40 damage or less only if it's headed dead on, within 1.2
+//    times the bot's collision height (Bot.DelayedWarning). A chunk does 13,
+//    so near misses are ignored, where a rocket (90) is dodged from up to
+//    about 230 away. The damage is raised only for that check, then put back.
+//    Stock's too-fast cutoff (ReceiveProjectileWarning) is left alone.
 //==============================================================================
 
 class UT26Bot extends xBot;
@@ -244,6 +259,8 @@ var Actor LedgeGoal;
 var float CurbStuckTime;    // this long without getting nearer, against a curb, is stuck
 var float CurbProgress;     // nearer by this much counts as getting somewhere
 var float CurbCheckTime, CurbCheckDist;
+var float CurbProbe;        // how far ahead the cylinder's checked for a curb, and clear of it
+var float CurbRiseStep;     // the raises tried to clear one go up in these
 var Actor CurbGoal;
 var bool bAimReaction;
 var float ReactionScale;        // the mutator's reaction time %, as a multiplier
@@ -276,6 +293,7 @@ var float HeardLoudness;
 var float HeardDue;
 var bool bHearRelease;  // passing a held noise on (ReleaseNoise)
 var bool bDropDownLifts;
+var bool bEarlyDoors;
 var bool bCarrierAvoidance;
 struct KnownEnemy
 {
@@ -304,6 +322,8 @@ var bool bFlakShellBand;
 var float FlakShellMin, FlakShellMax;   // enemy distances Flak shells are lobbed at
 var float FlakShellAboveZ;  // an enemy higher than this above the bot gets chunks, as stock
 var float FlakShellChance;  // share of shots in the band that are shells (stock's own up close: 0.65)
+var bool bFlakVolleyDodge;
+var float FlakVolley;       // chunks a watched one counts as when deciding to dodge it (Flak primary fires 9)
 var float PushSpeed;        // how fast a teammate walking into the bot shoves it aside
 var float PushTouchSlack;   // a gap this small between the two still counts as touching
 var float PushFacingDot;    // the player's input within this cosine of the bot is walking into it
@@ -528,6 +548,8 @@ function Tick(float DeltaTime)
         ReleaseWarning();
     if ( HeardPawn != None && Level.TimeSeconds >= HeardDue )
         ReleaseNoise();
+    if ( bEarlyDoors && PendingMover != None && bPreparingMove )
+        WatchDoor();
     if ( bCarrierAvoidance )
         WatchEnemies();
     if ( bPushableBots )
@@ -1076,26 +1098,25 @@ function WatchCurb()
     CurbCheckTime = 0;
 }
 
-// Up the curb toward Dir, if there's one it can make: something in the way
-// just above step height, but not at the height of its best jump (a double
-// jump's, if it has one), with walkable floor on top within that reach and
-// room above it to stand. A double jump only when one won't do.
+// Up the curb toward Dir, if there's one it can make. Traced with its own
+// collision cylinder, as the walking code moves it, so a lip, a bevel or an
+// edge at an angle that a thin line would miss still counts: the cylinder
+// can't move ahead, but raised by some height within its best jump's (a double
+// jump's, if it has one), with room overhead, it can, and there's walkable
+// floor below it there that isn't a drop. A double jump only when one won't do.
 function JumpCurb(vector Dir)
 {
-    local vector Start, End, Ahead, HitLocation, HitNormal;
+    local vector Extent, Up, Ahead, Floor, HitLocation, HitNormal;
     local Actor HitActor;
-    local float Bottom, Gravity, Reach, MaxReach, Rise;
+    local float Gravity, Reach, MaxReach, Rise;
     local bool bDouble;
 
-    Bottom = Pawn.Location.Z - Pawn.CollisionHeight;
-    Ahead = Pawn.Location + (Pawn.CollisionRadius + 24) * Dir;
+    Extent.X = Pawn.CollisionRadius;
+    Extent.Y = Pawn.CollisionRadius;
+    Extent.Z = Pawn.CollisionHeight;
 
-    // something in the way above step height
-    Start = Pawn.Location;
-    Start.Z = Bottom + Pawn.MaxStepHeight + 4;
-    End = Ahead;
-    End.Z = Start.Z;
-    if ( FastTrace(End, Start) )
+    // something in its way
+    if ( Trace(HitLocation, HitNormal, Pawn.Location + CurbProbe * Dir, Pawn.Location, false, Extent) == None )
         return;
 
     // how high its jumps get it: up at JumpZ, the double jump's second push
@@ -1106,28 +1127,27 @@ function JumpCurb(vector Dir)
     if ( Pawn.bCanDoubleJump && xPawn(Pawn) != None )
         MaxReach += Square(Pawn.JumpZ + xPawn(Pawn).MultiJumpBoost) / (2 * Gravity);
 
-    // nothing in the way at that height (not a wall, or not one it can top)
-    Start.Z = Bottom + MaxReach;
-    End.Z = Start.Z;
-    if ( !FastTrace(End, Start) )
-        return;
-
-    // walkable floor on top, within reach, with room to stand
-    Start = Ahead;
-    Start.Z = Bottom + MaxReach;
-    End = Ahead;
-    End.Z = Bottom + Pawn.MaxStepHeight;
-    HitActor = Trace(HitLocation, HitNormal, End, Start, false);
-    if ( HitActor == None || HitNormal.Z < 0.7 )
-        return;
-    if ( !FastTrace(HitLocation + vect(0,0,2) * Pawn.CollisionHeight, HitLocation + vect(0,0,4)) )
-        return;
-    // the bottom of its collision has to clear the top, with a little to spare
-    Rise = HitLocation.Z - Bottom + 8;
+    // the lowest raise, in CurbRiseStep steps, that clears it
+    for ( Rise = CurbRiseStep; Rise <= MaxReach; Rise += CurbRiseStep )
+    {
+        Up = Pawn.Location + Rise * vect(0,0,1);
+        if ( Trace(HitLocation, HitNormal, Up, Pawn.Location, false, Extent) != None )
+            return;
+        Ahead = Up + CurbProbe * Dir;
+        if ( Trace(HitLocation, HitNormal, Ahead, Up, false, Extent) == None )
+            break;
+    }
     if ( Rise > MaxReach )
         return;
-    bDouble = ( Rise > Reach );
 
+    // walkable floor under it there, no lower than a step down from where it is
+    Floor = Ahead - (Rise + Pawn.MaxStepHeight + 8) * vect(0,0,1);
+    HitActor = Trace(HitLocation, HitNormal, Floor, Ahead, false, Extent);
+    if ( HitActor == None || HitNormal.Z < 0.7 )
+        return;
+    // a little to spare
+    Rise += 8;
+    bDouble = ( Rise > Reach );
     log("UT2026Bots:"@GetHumanReadableName()@"stuck at a curb at"@Pawn.Location$", jumped"$Eval(bDouble, " (double)", ""));
     Pawn.Velocity = Pawn.GroundSpeed * Dir;
     if ( !Pawn.DoJump(false) )
@@ -1138,7 +1158,6 @@ function JumpCurb(vector Dir)
         bPendingDoubleJump = true;
     }
 }
-
 function WatchHover()
 {
     local vector Kick;
@@ -1424,6 +1443,27 @@ function SetMinigunMode(bool bWasFiring)
         SwitchBotMode(W, Want);
 }
 
+// A watched Flak chunk counts as the whole volley when deciding to dodge it
+// (bFlakVolleyDodge): stock only dodges 40 damage or less when it's headed
+// dead on, and a chunk does 13. Raised for stock's check only, then put back.
+event DelayedWarning()
+{
+    local Projectile P;
+    local float OldDamage;
+
+    P = WarningProjectile;
+    if ( !bFlakVolleyDodge || FlakChunk(P) == None )
+    {
+        Super.DelayedWarning();
+        return;
+    }
+    OldDamage = P.Damage;
+    P.Damage = OldDamage * FlakVolley;
+    Super.DelayedWarning();
+    if ( P != None )
+        P.Damage = OldDamage;
+}
+
 function bool TryToDuck(vector DuckDir, bool bReversed)
 {
     local bool bDodged;
@@ -1454,6 +1494,53 @@ function WaitForMover(Mover M)
         return;
     }
     Super.WaitForMover(M);
+}
+
+// Waiting on an opening door (bEarlyDoors): on as soon as its collision
+// cylinder, standing, fits through to the stop beyond the door. Traced from
+// half a step up, as walking steps over the rest; anything in the way, the
+// floor or a pawn included, keeps it waiting as stock.
+function WatchDoor()
+{
+    local Door D;
+    local Actor Beyond;
+    local vector Extent, Lift, End, HitLoc, HitNorm;
+    local int i;
+
+    if ( Pawn == None || Vehicle(Pawn) != None || Pawn.Physics != PHYS_Walking )
+        return;
+    D = Door(PendingMover.MyMarker);
+    if ( D == None || PendingMover.bDamageTriggered || !(PendingMover.bOpening || PendingMover.bDelaying) )
+        return;
+
+    // the stop after the door: what it's heading for, or past the door node
+    Beyond = MoveTarget;
+    if ( Beyond == D )
+    {
+        Beyond = None;
+        for ( i = 0; i < ArrayCount(RouteCache) - 1; i++ )
+            if ( RouteCache[i] == D )
+            {
+                Beyond = RouteCache[i + 1];
+                break;
+            }
+    }
+    if ( Beyond == None )
+        return;
+
+    Lift.Z = Pawn.MaxStepHeight * 0.5;
+    Extent.X = Pawn.CollisionRadius;
+    Extent.Y = Pawn.CollisionRadius;
+    Extent.Z = Pawn.CollisionHeight - Lift.Z;
+    End = Beyond.Location;
+    if ( Abs(End.Z - Pawn.Location.Z) < Pawn.MaxStepHeight )
+        End.Z = Pawn.Location.Z;
+    if ( Pawn.Trace(HitLoc, HitNorm, End + Lift, Pawn.Location + Lift, true, Extent) != None )
+        return;
+
+    log("UT2026Bots:"@GetHumanReadableName()@"through opening door"@PendingMover@"at"@Pawn.Location);
+    PendingMover = None;
+    bPreparingMove = false;
 }
 
 // Whether the bot, walking toward lift M's LiftCenter on its way down, can
@@ -1535,6 +1622,7 @@ defaultproperties
     FlakShellMax=1600.000000
     FlakShellAboveZ=30.000000
     FlakShellChance=0.650000
+    FlakVolley=9.000000
     PushSpeed=350.000000
     PushTouchSlack=4.000000
     PushFacingDot=0.300000
@@ -1543,6 +1631,8 @@ defaultproperties
     LedgeStuckTime=0.400000
     LedgeProgress=32.000000
     LedgePushZ=150.000000
+    CurbProbe=24.000000
+    CurbRiseStep=4.000000
     CurbStuckTime=0.500000
     CurbProgress=16.000000
     ReactionScale=1.000000

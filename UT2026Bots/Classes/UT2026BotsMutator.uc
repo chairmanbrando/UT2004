@@ -40,6 +40,7 @@
 //  - Players walking into teammate bots shove them aside (UT26Bot too).
 //  - Bots don't pick the Assault Rifle over Flak or Bio at range (UT26Bot too).
 //  - Bots lob Flak shells at mid range (UT26Bot too).
+//  - Bots dodge a Flak chunk as if it were the whole volley (UT26Bot too).
 //  - Bots aim at where they saw their target a reaction time ago, not where
 //    it is this instant (UT26Bot too).
 //  - Bots react to seeing someone only after a reaction time (UT26Bot too).
@@ -75,12 +76,14 @@ var config bool bSpotReaction;
 var config bool bWarnReaction;
 var config bool bHearReaction;
 var config bool bDropDownLifts;
+var config bool bEarlyDoors;
 var config bool bCarrierAvoidance;
 var config bool bHealBeforeDefending;
 var config bool bIonPainterSky;
 var config bool bPushableBots;
 var config bool bShortRangeAR;
 var config bool bFlakShellBand;
+var config bool bFlakVolleyDodge;
 var config int ReactionPct;     // bots' aim reaction time, % of the built-in (UT26Bot.AimDelay)
 var config int HitscanDesirePct;    // hitscan weapon pickups' worth to bots, % of stock
 
@@ -105,12 +108,14 @@ var localized string SpotReactionDisplayText, SpotReactionDescText;
 var localized string WarnReactionDisplayText, WarnReactionDescText;
 var localized string HearReactionDisplayText, HearReactionDescText;
 var localized string DropLiftsDisplayText, DropLiftsDescText;
+var localized string EarlyDoorsDisplayText, EarlyDoorsDescText;
 var localized string CarrierDisplayText, CarrierDescText;
 var localized string HealDefendDisplayText, HealDefendDescText;
 var localized string IonPainterDisplayText, IonPainterDescText;
 var localized string PushDisplayText, PushDescText;
 var localized string ShortARDisplayText, ShortARDescText;
 var localized string FlakShellDisplayText, FlakShellDescText;
+var localized string FlakVolleyDisplayText, FlakVolleyDescText;
 var localized string ReactionPctDisplayText, ReactionPctDescText;
 var localized string HitscanDesireDisplayText, HitscanDesireDescText;
 var localized string SkillMessage, SkillNames[8];
@@ -132,7 +137,7 @@ var localized string IdleBotsOnText, IdleBotsOffText;
 function PostBeginPlay()
 {
     Super.PostBeginPlay();
-    if ( (bQuietTeamHits || bHumanDodgeTiming || bHumanJumps || bRespectUDamage || bDropFailedDodgeUps || bMinigunRange || bUnstickHovering || bIgnoreFightAdrenaline || bStayInFights || bFaceEnemyForPickups || bUnstickLedges || bAimReaction || bSpotReaction || bWarnReaction || bHearReaction || bDropDownLifts || bCarrierAvoidance || bHealBeforeDefending || bIonPainterSky || bPushableBots || bShortRangeAR || bFlakShellBand) && class'xPawn'.default.ControllerClass == class'xBot' )
+    if ( (bQuietTeamHits || bHumanDodgeTiming || bHumanJumps || bRespectUDamage || bDropFailedDodgeUps || bMinigunRange || bUnstickHovering || bIgnoreFightAdrenaline || bStayInFights || bFaceEnemyForPickups || bUnstickLedges || bAimReaction || bSpotReaction || bWarnReaction || bHearReaction || bDropDownLifts || bEarlyDoors || bCarrierAvoidance || bHealBeforeDefending || bIonPainterSky || bPushableBots || bShortRangeAR || bFlakShellBand || bFlakVolleyDodge) && class'xPawn'.default.ControllerClass == class'xBot' )
     {
         class'xPawn'.default.ControllerClass = class'UT26Bot';
         bBotClassSet = true;
@@ -180,12 +185,14 @@ function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
         UT26Bot(Other).bFaceEnemyForPickups = bFaceEnemyForPickups;
         UT26Bot(Other).bUnstickLedges = bUnstickLedges;
         UT26Bot(Other).bDropDownLifts = bDropDownLifts;
+        UT26Bot(Other).bEarlyDoors = bEarlyDoors;
         UT26Bot(Other).bCarrierAvoidance = bCarrierAvoidance;
         UT26Bot(Other).bHealBeforeDefending = bHealBeforeDefending;
         UT26Bot(Other).bIonPainterSky = bIonPainterSky;
         UT26Bot(Other).bPushableBots = bPushableBots;
         UT26Bot(Other).bShortRangeAR = bShortRangeAR;
         UT26Bot(Other).bFlakShellBand = bFlakShellBand;
+        UT26Bot(Other).bFlakVolleyDodge = bFlakVolleyDodge;
         UT26Bot(Other).bAimReaction = bAimReaction && ReactionPct > 0;
         UT26Bot(Other).bSpotReaction = bSpotReaction && ReactionPct > 0;
         UT26Bot(Other).bWarnReaction = bWarnReaction && ReactionPct > 0;
@@ -430,12 +437,14 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "bFaceEnemyForPickups", default.FaceEnemyDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bUnstickLedges", default.LedgesDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bDropDownLifts", default.DropLiftsDisplayText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bEarlyDoors", default.EarlyDoorsDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bCarrierAvoidance", default.CarrierDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bHealBeforeDefending", default.HealDefendDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bIonPainterSky", default.IonPainterDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bPushableBots", default.PushDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bShortRangeAR", default.ShortARDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bFlakShellBand", default.FlakShellDisplayText, 0, 1, "Check");
+    PlayInfo.AddSetting(default.RulesGroup, "bFlakVolleyDodge", default.FlakVolleyDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bAimReaction", default.AimReactionDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bSpotReaction", default.SpotReactionDisplayText, 0, 1, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bWarnReaction", default.WarnReactionDisplayText, 0, 1, "Check");
@@ -462,12 +471,14 @@ static event string GetDescriptionText(string PropName)
         case "bFaceEnemyForPickups": return default.FaceEnemyDescText;
         case "bUnstickLedges":      return default.LedgesDescText;
         case "bDropDownLifts":      return default.DropLiftsDescText;
+        case "bEarlyDoors":         return default.EarlyDoorsDescText;
         case "bCarrierAvoidance":   return default.CarrierDescText;
         case "bHealBeforeDefending": return default.HealDefendDescText;
         case "bIonPainterSky":      return default.IonPainterDescText;
         case "bPushableBots":       return default.PushDescText;
         case "bShortRangeAR":       return default.ShortARDescText;
         case "bFlakShellBand":      return default.FlakShellDescText;
+        case "bFlakVolleyDodge":    return default.FlakVolleyDescText;
         case "bAimReaction":        return default.AimReactionDescText;
         case "bSpotReaction":       return default.SpotReactionDescText;
         case "bWarnReaction":       return default.WarnReactionDescText;
@@ -523,6 +534,9 @@ defaultproperties
     bDropDownLifts=True
     DropLiftsDisplayText="Bots Drop Down Lift Shafts"
     DropLiftsDescText="A bot heading downstairs past a lift whose platform is below drops into the shaft and walks off at the bottom, instead of waiting at the top for the lift to come up, which some only do when someone below steps on them. Only for falls that don't hurt."
+    bEarlyDoors=True
+    EarlyDoorsDisplayText="Bots Go Through Opening Doors"
+    EarlyDoorsDescText="Stock bots wait for a door to finish opening before going through, however slow it is. With this, they go as soon as the gap is big enough to walk through standing up."
     bCarrierAvoidance=True
     CarrierDisplayText="Flag Carriers Avoid Known Enemies"
     CarrierDescText="Stock flag carriers take the cheapest route home whoever's on it. With this, they route around enemies they've seen or heard in the last 6 seconds, where they were at the time, steering clear of paths those enemies could see. Higher-skill bots go further out of their way. The bomb carrier in Bombing Run too."
@@ -541,6 +555,9 @@ defaultproperties
     bFlakShellBand=True
     FlakShellDisplayText="Bots Lob Flak Shells At Range"
     FlakShellDescText="Bots mix in Flak shells, about two shots in three, at enemies 750 to 1600 units away who aren't above them, as players lob them at range. Stock bots spray chunks from 750 out unless you're well below them."
+    bFlakVolleyDodge=True
+    FlakVolleyDisplayText="Bots Fear Flak Volleys"
+    FlakVolleyDescText="Bots judge each Flak chunk on its own 13 damage, and stock only dodges something that weak when it's headed straight at them, so they shrug off chunks that would clip them. With this, the chunk a bot is watching counts as the whole 9-chunk volley, so near misses get dodged, as rockets' do. Chunks fired from close up are still too fast to react to."
     bAimReaction=True
     AimReactionDisplayText="Bots Aim With Reaction Time"
     AimReactionDescText="Stock bots aim every shot at exactly where you are, so up close they track every strafe and dodge perfectly. With this, they aim at where they saw you a reaction time ago (0.3 seconds at Novice down to 0.125 at Godlike), carried on in the direction you were moving. They keep up with steady movement but are fooled by quick changes of direction, as people are."
