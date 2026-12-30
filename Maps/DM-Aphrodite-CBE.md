@@ -1,4 +1,4 @@
-# DM-Aphrodite-2026
+# DM-Aphrodite-CBE
 
 #### Original: DOM-CBP1-Aphrodite / DM-Aphroditex by Tynan Sylvester
 
