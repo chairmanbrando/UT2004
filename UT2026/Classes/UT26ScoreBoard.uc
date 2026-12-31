@@ -346,5 +346,5 @@ defaultproperties
 {
     KDRText="KDR"
     DamageText="DMG"
-    MatchTotalsText="Match totals: %k kills, %d damage"
+    MatchTotalsText="Match Totals: %k Kills / %d Damage"
 }
