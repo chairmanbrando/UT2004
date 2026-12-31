@@ -110,12 +110,17 @@ function ThrowUDamage( Controller Killer, xPawn Killed )
 
     tossdir = GetThrowVector(Killer, Killed);
 
-    Killed.GetAxes(Killed.Rotation, X,Y,Z);
-    Reward.SetLocation( Killed.Location + 0.8 * Killed.CollisionRadius * X + -0.5 * Killed.CollisionRadius * Y );
-    Reward.velocity = tossdir;
-
+    // Set up as a drop before moving it: the move can touch a pawn standing
+    // there (a point-blank killer), who takes it at once, so it must already
+    // hold its time. Stock sets it up after, so that pawn got nothing.
     Reward.MaxUDamageTime = MaxUDamageTime;
     Reward.InitDrop(Killed.UDamageTime - Level.TimeSeconds);
+
+    Killed.GetAxes(Killed.Rotation, X,Y,Z);
+    Reward.SetLocation( Killed.Location + 0.8 * Killed.CollisionRadius * X + -0.5 * Killed.CollisionRadius * Y );
+    if ( Reward == None || Reward.bDeleteMe )
+        return;
+    Reward.velocity = tossdir;
 }
 
 // Looked for once: chargers' pickups exist from the start of the level,
