@@ -8,9 +8,8 @@
 //  - Bunny hopping, wall dodges and combo blocking: UT26Player.
 //  - Damage tweaks: the game rules class UT2026Rules.
 //  - Adrenaline speed and trails: AdrenalineSpeed. Weapon switch times:
-//    WeaponSwitchInfo. Player model brightness: PawnBrightness; glow: TeamGlowInfo /
-//    TeamGlowInteraction; both can be changed mid-match (Mutate). One model
-//    for everyone: ForceModelInfo. Health packs: HealthPackPlus.
+//    WeaponSwitchInfo. Player model brightness: PawnBrightness, which can be
+//    changed mid-match (Mutate). One model for everyone: ForceModelInfo. Health packs: HealthPackPlus.
 //    Hidden weapons' muzzle lights: HiddenWeaponFix. Respawn warning sparks on
 //    pickup bases: PickupSpiralInfo. Teleporters keeping your up and down
 //    aim: UT26Player.ClientSetRotation. Spectators' dom point colours:
@@ -23,7 +22,6 @@ class UT2026Mutator extends Mutator
 var config int PawnGlow;		// minimum player model brightness, 40-254
 var config bool bFullBrightPawns;	// player models ignore lighting entirely
 var config bool bDMTeamSkins;       // team-coloured skins outside team games (GRI.bForceTeamSkins, stock's 'colored DM skins')
-var config bool bTeamGlow;          // player models glow softly in their team's colour (TeamGlowInteraction)
 var config bool bForceModel;        // everyone shows as ForcedCharacter, or a random one of ForcedSpecies (ForceModelInfo)
 var config string ForcedCharacter;  // a character's name as in the character menu; ini only
 var config string ForcedSpecies;    // "" for ForcedCharacter, "Any", or a SpeciesName ("Robot" etc.)
@@ -73,11 +71,9 @@ var class<Pickup> PendingHealthLook; // a placed health pack being replaced (Rep
 var array<xPickUpBase> HealthBases;         // bases whose health pack became HealthPackPlus,
 var array< class<Pickup> > HealthBaseLooks; // and what each had, for its replacement's look
 var PawnBrightness Brightness;      // spawned when either brightness setting is on, at the start or by Mutate
-var TeamGlowInfo TeamGlow;          // likewise for the team glow
 
 var localized string PawnGlowDisplayText, FullBrightDisplayText, PawnGlowDescText, FullBrightDescText;
 var localized string DMTeamSkinsDisplayText, DMTeamSkinsDescText;
-var localized string TeamGlowDisplayText, TeamGlowDescText;
 var localized string BunnyHopDisplayText, BunnyHopDescText, FallBoostDisplayText, FallBoostDescText;
 var localized string RampBoostDisplayText, RampBoostDescText;
 var localized string MultiWallDodgeDisplayText, MultiWallDodgeDescText;
@@ -107,7 +103,7 @@ var localized string PickupSpiralsDisplayText, PickupSpiralsDescText;
 var localized string ForceModelDisplayText, ForceModelDescText;
 var localized string ForcedSpeciesDisplayText, ForcedSpeciesDescText, ForcedSpeciesOptions;
 var localized string ForcedSexDisplayText, ForcedSexDescText, ForcedSexOptions;
-var localized string BrightnessMessage, UnlitMessage, TeamGlowMessage, OnText, OffText, StockText;
+var localized string BrightnessMessage, UnlitMessage, OnText, OffText, StockText;
 
 // Never in game types with vehicles (Onslaught, Assault, Vehicle CTF): bunny
 // hopping outruns them, and objective distances are made for stock speeds.
@@ -226,8 +222,6 @@ event PostBeginPlay()
 
     if ( PawnGlow > 0 || bFullBrightPawns )
         UpdateBrightness();
-    if ( bTeamGlow )
-        UpdateTeamGlow();
 
     if ( bForceModel )
         Spawn(class'ForceModelInfo').SetCharacters(ForcedCharacter, ForcedSpecies, ForcedSex);
@@ -269,23 +263,11 @@ function UpdateBrightness()
     Brightness.bFullBright = bFullBrightPawns;
 }
 
-function UpdateTeamGlow()
-{
-    if ( TeamGlow == None )
-    {
-        if ( !bTeamGlow )
-            return;
-        TeamGlow = Spawn(class'TeamGlowInfo');
-    }
-    TeamGlow.bGlowOn = bTeamGlow;
-}
-
 // "mutate <string>" from a player's console. The visuals can be changed
 // mid-match, each saved as its setting, so it sticks for later matches:
 //   mutate brightness [<0, 40-254> | up | down]   minimum brightness (PawnGlow);
 //       up and down go 10 at a time, and down from 40 turns it off (0, stock)
 //   mutate unlit [on | off]    models ignore lighting; toggles without either
-//   mutate glow [on | off]     team glow; likewise
 // Without an argument, brightness just shows its value.
 function Mutate(string MutateString, PlayerController Sender)
 {
@@ -305,13 +287,6 @@ function Mutate(string MutateString, PlayerController Sender)
         SaveConfig();
         UpdateBrightness();
         Level.Game.Broadcast(self, UnlitMessage@OnOffText(bFullBrightPawns));
-    }
-    else if ( Cmd ~= "Glow" && CanChangeVisuals(Sender) )
-    {
-        bTeamGlow = OnOff(Arg, bTeamGlow);
-        SaveConfig();
-        UpdateTeamGlow();
-        Level.Game.Broadcast(self, TeamGlowMessage@OnOffText(bTeamGlow));
     }
 
     Super.Mutate(MutateString, Sender);
@@ -714,7 +689,6 @@ static function FillPlayInfo(PlayInfo PlayInfo)
     PlayInfo.AddSetting(default.RulesGroup, "PawnGlow", default.PawnGlowDisplayText, 0, 30, "Text", "3;40:254");
     PlayInfo.AddSetting(default.RulesGroup, "bFullBrightPawns", default.FullBrightDisplayText, 0, 31, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bDMTeamSkins", default.DMTeamSkinsDisplayText, 0, 32, "Check");
-    PlayInfo.AddSetting(default.RulesGroup, "bTeamGlow", default.TeamGlowDisplayText, 0, 32, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "bForceModel", default.ForceModelDisplayText, 0, 33, "Check");
     PlayInfo.AddSetting(default.RulesGroup, "ForcedSpecies", default.ForcedSpeciesDisplayText, 0, 34, "Select", default.ForcedSpeciesOptions);
     PlayInfo.AddSetting(default.RulesGroup, "ForcedSex", default.ForcedSexDisplayText, 0, 35, "Select", default.ForcedSexOptions);
@@ -756,7 +730,6 @@ static event string GetDescriptionText(string PropName)
         case "PawnGlow":                return default.PawnGlowDescText;
         case "bFullBrightPawns":        return default.FullBrightDescText;
         case "bDMTeamSkins":            return default.DMTeamSkinsDescText;
-        case "bTeamGlow":               return default.TeamGlowDescText;
         case "bForceModel":             return default.ForceModelDescText;
         case "ForcedSpecies":           return default.ForcedSpeciesDescText;
         case "ForcedSex":               return default.ForcedSexDescText;
@@ -792,9 +765,6 @@ defaultproperties
     bDMTeamSkins=True
     DMTeamSkinsDisplayText="Visuals: Team Skins Outside Team Games"
     DMTeamSkinsDescText="In deathmatch and other non-team games, everyone wears their model's team-coloured skin, red and blue split evenly between players, in the bright versions where the model has them (the UT2003 characters)."
-    bTeamGlow=True
-    TeamGlowDisplayText="Visuals: Player Model Team Glow"
-    TeamGlowDescText="Player models glow softly in their skin's team colour (white without a team skin), a faint version of the UDamage glow, so they're easier to spot without bright skins. Toggle it mid-match with 'mutate glow'."
     bForceModel=True
     ForcedCharacter="Reinha"
     ForcedSpecies="Juggernaut"
@@ -809,7 +779,6 @@ defaultproperties
     ForcedSexOptions="Any;Any;Male;Male;Female;Female"
     BrightnessMessage="Player model brightness:"
     UnlitMessage="Player models unlit:"
-    TeamGlowMessage="Player model team glow:"
     OnText="on"
     OffText="off"
     StockText="stock"
