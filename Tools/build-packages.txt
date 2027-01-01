@@ -1,0 +1,24 @@
+# Packages compiled by build.cmd but kept out of UT2004.ini's EditPackages,
+# so UnrealEd doesn't load them and they can be rebuilt while it's open.
+# One per line, in build order (a package after the ones it uses); "#" for
+# comments. build-packages.ps1 adds them after UT2004.ini's last
+# EditPackages entry in System\Build.ini, which ucc make is run with.
+# A package UnrealEd needs (its actors placed in maps) goes in UT2004.ini.
+UT2026
+UT2026Bots
+UDamageRewardV2
+AdrenalineReward
+DamageNumbers
+GunGame
+WeaponTest
+CTFHalftime
+InstagibBeams
+CoDMode
+FortniteMode
+Speedometer
+WeaponShuffle
+KillCelebrations
+ArmorReward
+CorpseGibs
+AutoDemo
+MapFixerUpper

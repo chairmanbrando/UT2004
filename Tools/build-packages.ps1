@@ -2,21 +2,35 @@
 #
 # Rebuilds UnrealScript packages: deletes System\<Package>.u for each one named
 # and runs "ucc make" from System, which compiles every EditPackages entry
-# whose .u is missing. Names are matched against UT2004.ini's EditPackages,
-# ignoring case. "all" means every package with its source in the game folder
-# (a <Package>\Classes folder). If <Package>\System exists, the new .u and
-# .ucl are copied there for release. Run through build.cmd beside it: this file
-# isn't named build.ps1 so that "build" in PowerShell finds build.cmd, which
-# bypasses the script execution policy, rather than this.
+# whose .u is missing. ucc is run with System\Build.ini (ini=Build.ini), made
+# here each time: UT2004.ini plus build-packages.txt's packages, which are kept
+# out of UT2004.ini so UnrealEd doesn't load them and they can be rebuilt with
+# it open. Names are matched against both, ignoring case. "all" means every
+# package with its source in the game folder (a <Package>\Classes folder). If
+# <Package>\System exists, the new .u and .ucl are copied there for release.
+# Run through build.cmd beside it: this file isn't named build.ps1 so that
+# "build" in PowerShell finds build.cmd, which bypasses the script execution
+# policy, rather than this.
 
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Names)
 
 $Root = Split-Path $PSScriptRoot -Parent
 $System = Join-Path $Root 'System'
 $Ini = Join-Path $System 'UT2004.ini'
+$BuildIni = Join-Path $System 'Build.ini'
+$ListFile = Join-Path $PSScriptRoot 'build-packages.txt'
+$Enc = [Text.Encoding]::Default     # the game's inis are ANSI
 
-$EditPackages = @(Select-String -Path $Ini -Pattern '^\s*EditPackages\s*=\s*(\S+)' |
-    ForEach-Object { $_.Matches[0].Groups[1].Value })
+$IniLines = [IO.File]::ReadAllLines($Ini, $Enc)
+$IniPackages = @($IniLines | Where-Object { $_ -match '^\s*EditPackages\s*=\s*(\S+)' } |
+    ForEach-Object { $Matches[1] })
+$Extra = @()
+if (Test-Path $ListFile) {
+    $Extra = @(Get-Content $ListFile | ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -ne '' -and -not $_.StartsWith('#') } |
+        Where-Object { $IniPackages -notcontains $_ })
+}
+$EditPackages = @($IniPackages + $Extra)
 $Own = @($EditPackages | Where-Object { Test-Path (Join-Path $Root "$_\Classes") })
 
 if (-not $Names -or $Names.Count -eq 0) {
@@ -30,7 +44,7 @@ foreach ($Name in $Names) {
     if ($Name -eq 'all') { $Packages += $Own; continue }
     $Match = $EditPackages | Where-Object { $_ -eq $Name } | Select-Object -First 1
     if (-not $Match) {
-        Write-Host "no EditPackages entry named '$Name' in System\UT2004.ini" -ForegroundColor Red
+        Write-Host "no package named '$Name' in UT2004.ini's EditPackages or Tools\build-packages.txt" -ForegroundColor Red
         Write-Host ('packages: ' + ($Own -join ', '))
         exit 1
     }
@@ -43,18 +57,41 @@ if (Get-Process UT2004 -ErrorAction SilentlyContinue) {
     exit 1
 }
 
+# UT2004.ini with the extra packages after its last EditPackages entry
+$Last = -1
+for ($i = 0; $i -lt $IniLines.Length; $i++) {
+    if ($IniLines[$i] -match '^\s*EditPackages\s*=') { $Last = $i }
+}
+if ($Last -lt 0) {
+    Write-Host 'no EditPackages entries in System\UT2004.ini' -ForegroundColor Red
+    exit 1
+}
+$Lines = [Collections.Generic.List[string]]::new($IniLines)
+$Lines.InsertRange($Last + 1, [string[]]@($Extra | ForEach-Object { "EditPackages=$_" }))
+[IO.File]::WriteAllLines($BuildIni, $Lines, $Enc)
+
+$EditorOpen = [bool](Get-Process UnrealEd -ErrorAction SilentlyContinue)
 foreach ($Pkg in $Packages) {
     $U = Join-Path $System "$Pkg.u"
     if (Test-Path $U) {
         try { Remove-Item $U -Force -ErrorAction Stop }
-        catch { Write-Host "can't delete $Pkg.u: $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
+        catch {
+            if ($EditorOpen) {
+                Write-Host "can't delete $Pkg.u: UnrealEd has it loaded (in UT2004.ini's EditPackages, used by the open map, or opened in a browser). Close UnrealEd first." -ForegroundColor Red
+            } else {
+                Write-Host "can't delete $Pkg.u: $($_.Exception.Message)" -ForegroundColor Red
+            }
+            exit 1
+        }
         Write-Host "deleted $Pkg.u" -ForegroundColor DarkGray
     }
 }
 
 Push-Location $System
 try {
-    & .\ucc.exe make | ForEach-Object {
+    # "ini=", not "-ini=": tested, ucc make silently ignores "-ini=Build.ini"
+    # (falling back to Default.ini's packages) though "-ini=.\Build.ini" works
+    & .\ucc.exe make ini=Build.ini | ForEach-Object {
         $Line = $_.TrimEnd()
         # blank lines and ucc's "---- Package - Release ----" banner for every package
         if ($Line -eq '' -or $Line -match '^-+.* - Release-+$') { return }
