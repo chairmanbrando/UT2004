@@ -7,9 +7,10 @@
 //  the same pawn again within RevisitTime is ignored, as stepping up at the
 //  edge can touch it twice in a row. Lines also give the logger's own name
 //  (RouteLogger0, ...), so overlapping or unnamed ones can be told apart.
-//  Doesn't need UT2026BotsMutator running. A map saved with one in it needs
-//  this package to load, so remove them before releasing a map; as a reminder,
-//  the match start is announced with how many the map has.
+//  Its own package, so it needs no mutator, and UnrealEd can load it without
+//  the bot mutator's. A map saved with one in it needs this package to load,
+//  so remove them before releasing a map; as a reminder, the match start is
+//  announced with how many the map has.
 //  A Trigger for its collision and editor icon; none of its own behaviour
 //  (events, messages) is kept.
 //==============================================================================
